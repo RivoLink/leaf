@@ -447,7 +447,7 @@ pub(crate) fn parse_markdown_with_width(
     let original_src = src;
     let (src, fm_pairs) = frontmatter::extract_frontmatter(src);
     let fm_byte_count = original_src.len() - src.len();
-    let fm_line_count = original_src[..fm_byte_count].matches('\n').count();
+    let fm_line_count = frontmatter::count_line_breaks(&original_src[..fm_byte_count]);
     let file_mode_offset = if file_mode { 1usize } else { 0 };
 
     let mut lines: Vec<Line<'static>> = Vec::new();

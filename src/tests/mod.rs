@@ -57,6 +57,7 @@ mod render_split_frame;
 mod render_sticky;
 mod render_unified_truncate;
 mod soft_breaks;
+mod terminal_hyperlinks;
 mod theme;
 mod toc;
 mod update;

@@ -293,6 +293,7 @@ tab-title-length = -1        # terminal tab title truncation (min: 20, -1: no tr
 file-history-length = 0      # recent file history length (0 disables, max: 50)
 hyper-link-prefix = "#"      # single character before link text ("" for none)
 scroll-with-enter = false    # enable preview scrolling with Enter and Alt+Enter
+terminal-hyperlinks = true   # emit OSC 8 hyperlinks so the terminal can open URLs (e.g. over SSH)
 page-scroll-size = "20rows"  # scroll distance for u/d and PageUp/PageDown keys
 ```
 
@@ -426,7 +427,7 @@ leaf --theme rose-pine README.md
 - **Line numbers** : *Toggle display with `Shift+L`, jump to a line with `Ctrl+L` or `:`*.
 - **LaTeX support** : *Inline, block, and `latex` / `tex` code blocks rendered as formulas*.
 - **Mermaid diagrams** : *`mermaid` code blocks rendered as ASCII diagrams*.
-- **Clickable links** : *`Ctrl+Click` to open, double-click to copy, keyboard focus with `x/X`*.
+- **Clickable links** : *`Ctrl+Click` to open, double-click to copy, keyboard focus with `x/X`; URLs are also emitted as OSC 8 hyperlinks for the terminal*.
 - **Code block interactions** : *Focus and copy with `y/Y` / `c/C`, or double-click on a block*.
 - **Text copy** : *Double-click to copy a word, `Ctrl+Double-Click` to copy a line (or a code line in a block)*.
 - **Mouse capture** : *`Shift+M` to toggle mouse capture and let the terminal handle selection*.

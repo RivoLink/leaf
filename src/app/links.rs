@@ -91,6 +91,15 @@ impl App {
         self.retain_visible_link_selection();
     }
 
+    /// Links drawn in the current frame, as (row, start_col, end_col, link_id)
+    /// relative to the inner content area.
+    pub(crate) fn drawn_links(&self) -> impl Iterator<Item = (usize, usize, usize, LinkId)> + '_ {
+        self.screen_geometry.links.iter().filter_map(|link| {
+            let span = self.link_span(self.screen_geometry.row_lines[link.row], link.span_idx)?;
+            Some((link.row, link.start_col, link.end_col, span.link_id))
+        })
+    }
+
     fn visible_link_ids(&self) -> Vec<LinkId> {
         let mut seen = HashSet::new();
         self.screen_geometry

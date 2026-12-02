@@ -139,6 +139,12 @@ watch = false
 # Default: false
 # scroll-with-enter = false
 
+# Emit OSC 8 hyperlinks for links with a URL scheme (https://, mailto:, ...)
+# Lets the terminal or a multiplexer (tmux, herdr) open them itself,
+# e.g. on your local machine when leaf runs over SSH.
+# Default: true
+# terminal-hyperlinks = true
+
 # Scroll distance for u/d and PageUp/PageDown keys
 # Accepted formats:
 #   "NN%":     viewport percentage

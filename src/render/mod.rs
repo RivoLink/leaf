@@ -1,6 +1,7 @@
 mod content;
 mod diff;
 mod diff_tree;
+mod hyperlinks;
 mod popup;
 mod popup_picker;
 mod screen_geometry;
@@ -28,6 +29,8 @@ use ratatui::{
 };
 
 pub(crate) use content::inner_content_area;
+#[cfg(test)]
+pub(crate) use hyperlinks::osc8_target;
 #[cfg(test)]
 pub(crate) use popup::wrap_path_lines;
 pub(crate) use screen_geometry::{screen_geometry, ScreenGeometry};

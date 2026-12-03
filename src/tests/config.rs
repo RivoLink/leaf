@@ -410,6 +410,14 @@ fn parse_scroll_with_enter_false() {
 }
 
 #[test]
+fn parse_terminal_hyperlinks() {
+    let config: LeafConfig = toml::from_str(r#"terminal-hyperlinks = false"#).unwrap();
+    assert_eq!(config.terminal_hyperlinks, Some(false));
+    let config: LeafConfig = toml::from_str(r#"theme = "ocean""#).unwrap();
+    assert_eq!(config.terminal_hyperlinks, None);
+}
+
+#[test]
 fn parse_scroll_with_enter_missing_defaults_to_none() {
     let toml = r#"theme = "ocean""#;
     let config: LeafConfig = toml::from_str(toml).unwrap();

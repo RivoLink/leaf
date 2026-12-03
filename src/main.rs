@@ -720,6 +720,7 @@ fn main() -> Result<()> {
     app.set_keep_soft_breaks(keep_soft_breaks_pref);
     app.set_plain_text_file(plain_text_file);
     app.set_scroll_with_enter(user_config.scroll_with_enter.unwrap_or(false));
+    app.set_terminal_hyperlinks(user_config.terminal_hyperlinks.unwrap_or(true));
     app.set_config_warning(config_warning);
     if let Some(dir) = dir_arg {
         app.set_dir_arg(dir);

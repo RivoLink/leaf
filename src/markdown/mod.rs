@@ -51,7 +51,7 @@ use blocks::{
 pub(crate) use blocks::{CodeRow, BLOCKQUOTE_BAR};
 pub(crate) use callouts::is_callout_icon;
 use callouts::{callout_color, callout_icon, callout_title_style, CalloutTitle, TitleStep};
-use fences::normalize_code_fences;
+use fences::{normalize_code_fences, sanitize_blockquote_colons};
 pub(crate) use footnotes::is_footnote_number;
 use links::{emit_linked_line, LinkedSpan};
 use lists::{
@@ -481,14 +481,17 @@ pub(crate) fn parse_markdown_with_width(
     let mut prev_event_end: usize = 0;
     let mut footnotes = footnotes::FootnotesBuf::default();
 
-    let normalized = normalize_code_fences(src);
+    let normalized_fenced = normalize_code_fences(src);
+    let normalized = sanitize_blockquote_colons(&normalized_fenced);
     let line_starts = compute_line_starts(&normalized);
     let parser_options = Options::all()
         - Options::ENABLE_GFM
         - Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
         - Options::ENABLE_PLUSES_DELIMITED_METADATA_BLOCKS;
-    for (mut ev, range) in Parser::new_ext(&normalized, parser_options).into_offset_iter() {
-        state.truncate(lines.len());
+
+    let parser_result: Result<ParseResult, Box<dyn std::any::Any + Send>> = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        for (mut ev, range) in Parser::new_ext(&normalized, parser_options).into_offset_iter() {
+            state.truncate(lines.len());
         let mut before = lines.len();
         let raw_line = byte_to_line(&line_starts, range.start);
         state.current_src_line = (raw_line + fm_line_count)
@@ -1068,32 +1071,46 @@ pub(crate) fn parse_markdown_with_width(
             state.soft_continuation = true;
         }
         prev_event_end = range.end;
-    }
+        }
 
-    if !spans.is_empty() {
-        emit_linked_line(&mut lines, &mut link_spans, spans);
+        if !spans.is_empty() {
+            emit_linked_line(&mut lines, &mut link_spans, spans);
+            state.mark_all_new(lines.len());
+        }
+        footnotes.flush(
+            &mut lines,
+            &mut link_spans,
+            &mut state,
+            theme_colors,
+            render_width,
+        );
+        for _ in 0..5 {
+            lines.push(Line::from(""));
+        }
         state.mark_all_new(lines.len());
-    }
-    footnotes.flush(
-        &mut lines,
-        &mut link_spans,
-        &mut state,
-        theme_colors,
-        render_width,
-    );
-    for _ in 0..5 {
-        lines.push(Line::from(""));
-    }
-    state.mark_all_new(lines.len());
-    ParseResult {
-        lines,
-        toc: normalize_toc(toc),
-        link_spans,
-        link_urls,
-        line_number_map: state.line_number_map,
-        source_line_map: state.source_line_map,
-        paragraph_map: state.paragraph_map,
-        code_blocks,
+        ParseResult {
+            lines,
+            toc: normalize_toc(toc),
+            link_spans,
+            link_urls,
+            line_number_map: state.line_number_map,
+            source_line_map: state.source_line_map,
+            paragraph_map: state.paragraph_map,
+            code_blocks,
+        }
+    }));
+    match parser_result {
+        Ok(result) => result,
+        Err(_) => ParseResult {
+            lines: Vec::new(),
+            toc: vec![],
+            link_spans: vec![],
+            link_urls: vec![],
+            line_number_map: vec![],
+            source_line_map: vec![],
+            paragraph_map: vec![],
+            code_blocks: vec![],
+        },
     }
 }
 

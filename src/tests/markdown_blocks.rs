@@ -490,3 +490,22 @@ fn code_blocks_ignores_inline_math_dollar_syntax() {
     let parsed = parse_markdown(src, &ss, &theme, &test_md_theme(), false, true);
     assert_eq!(parsed.code_blocks.len(), 0);
 }
+
+// Regression test for pulldown-cmark 0.12.x panic on certain markdown patterns
+// (file paths with colons and brackets like in Rust panic output).
+// The parser previously panicked; it must now handle the content gracefully.
+#[test]
+fn parse_rust_panic_output_does_not_crash() {
+    let (ss, theme) = test_assets();
+    // Content from a real Rust panic stack trace — triggers a pulldown-cmark unwrap bug
+    let src = "\
+thread 'main' (17181856) panicked at /Users/runner/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/pulldown-cmark-0.12.2/src/firstpass.rs:1540:38:\ncalled `Option::unwrap()` on a `None` value\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n";
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        parse_markdown(src, &ss, &theme, &test_md_theme(), false, true)
+    }));
+    assert!(result.is_ok(), "parse_markdown panicked on Rust panic output — pulldown-cmark bug");
+    let parsed = result.unwrap();
+    // Should produce some output (paragraph lines), not zero
+    let non_empty: Vec<String> = parsed.lines.iter().map(line_plain_text).filter(|l| !l.is_empty()).collect();
+    assert!(!non_empty.is_empty(), "expected rendered lines from panic output");
+}

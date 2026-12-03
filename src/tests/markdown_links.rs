@@ -1,4 +1,4 @@
-use super::{test_assets, test_md_theme};
+use super::{fixture_path, parse_markdown_at, test_assets, test_md_theme};
 use crate::markdown::{
     display_width, highlight_line, highlight_matches_only, parse_markdown,
     parse_markdown_with_width, resolve_syntax, LinkId, LinkSpan,
@@ -590,4 +590,210 @@ fn highlight_matches_only_bolds_matches_without_line_bg() {
         .style
         .add_modifier
         .contains(ratatui::style::Modifier::BOLD));
+}
+
+#[test]
+fn parse_ideas_file() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let result = parse_markdown_at(&src, 80, false);
+    assert!(!result.lines.is_empty(), "IDEAS.md should parse to some output");
+}
+
+#[test]
+fn parse_ideas_first_half() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let half = src.len() / 2;
+    let result = parse_markdown_at(&src[..half], 80, false);
+    assert!(!result.lines.is_empty(), "First half should parse");
+}
+
+#[test]
+fn parse_ideas_second_half() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let half = src.len() / 2;
+    let result = parse_markdown_at(&src[half..], 80, false);
+    assert!(!result.lines.is_empty(), "Second half should parse");
+}
+
+#[test]
+fn parse_ideas_q1() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let q = src.len() / 4;
+    let result = parse_markdown_at(&src[..q], 80, false);
+    assert!(!result.lines.is_empty(), "Q1 should parse");
+}
+
+#[test]
+fn parse_ideas_q2() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let q1 = src.len() / 4;
+    let q2 = src.len() / 2;
+    let result = parse_markdown_at(&src[q1..q2], 80, false);
+    assert!(!result.lines.is_empty(), "Q2 should parse");
+}
+
+#[test]
+fn parse_ideas_q1a() {
+    // First 60 lines: table + ## I-001 heading + yaml front matter + first blockquote
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().take(60).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Q1a (first 60 lines) should parse");
+}
+
+#[test]
+fn parse_ideas_table_only() {
+    // Lines 1-33: just the table + comment
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().take(33).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Table-only should parse");
+}
+
+#[test]
+fn parse_ideas_q1b() {
+    // Lines 61-120: notes + second blockquote + merge + I-002 heading
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(60).take(60).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Q1b (lines 61-120) should parse");
+}
+
+#[test]
+fn parse_ideas_61_90() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(60).take(30).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Lines 61-90 should parse");
+}
+
+#[test]
+fn parse_ideas_61_70() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(60).take(10).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Lines 61-70 should parse");
+}
+
+#[test]
+fn parse_ideas_61_66() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(60).take(5).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Lines 61-65 should parse");
+}
+
+#[test]
+fn parse_ideas_61_64() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(60).take(4).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Lines 61-64 should parse");
+}
+
+#[test]
+fn parse_ideas_63_66() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(62).take(4).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Lines 63-66 should parse");
+}
+
+#[test]
+fn parse_ideas_line_64_only() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(63).take(1).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Line 64 should parse: {truncated}");
+}
+
+#[test]
+fn parse_ideas_line_63_only() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(62).take(1).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Line 63 should parse: {truncated}");
+}
+
+#[test]
+fn parse_ideas_lines_63_64_only() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(62).take(2).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Lines 63-64 should parse: {truncated}");
+}
+
+#[test]
+fn parse_ideas_62_64() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(61).take(3).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Lines 62-64 should parse: {truncated}");
+}
+
+#[test]
+fn parse_ideas_61_63() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(60).take(3).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Lines 61-63 should parse: {truncated}");
+}
+
+#[test]
+fn parse_ideas_62_63() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(61).take(2).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Lines 62-63 should parse: {truncated}");
+}
+
+#[test]
+fn parse_ideas_61_65() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(60).take(5).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Lines 61-65 should parse: {truncated}");
+}
+
+#[test]
+fn parse_ideas_91_120() {
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(90).take(30).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Lines 91-120 should parse");
+}
+
+#[test]
+fn parse_ideas_q1c() {
+    // Lines 121-190: I-002 section
+    let src = std::fs::read_to_string(fixture_path("IDEAS.md")).unwrap();
+    let lines: Vec<&str> = src.lines().skip(120).take(70).collect();
+    let truncated = lines.join("\n");
+    let result = parse_markdown_at(&truncated, 80, false);
+    assert!(!result.lines.is_empty(), "Q1c (lines 121-190) should parse");
+}
+
+#[test]
+fn blockquote_colon_link_does_not_panic() {
+    // Regression: pulldown-cmark 0.12.x panics on `> : <URL>` after a blank line
+    // (firstpass.rs:1540 unwrap on None). The parser should handle it gracefully.
+    let src = "\n> A couple of prompting techniques.\n> : https://example.test/reel/abc123\n";
+    let result = parse_markdown_at(src, 80, false);
+    assert!(!result.lines.is_empty(), "blockquote colon-link should parse without panic");
 }

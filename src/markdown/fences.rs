@@ -89,6 +89,58 @@ pub(super) fn needs_fence_normalization(src: &str) -> bool {
     false
 }
 
+/// Sanitize blockquote colon-space patterns that trigger pulldown-cmark 0.12.x
+/// definition-list panics. A blank line followed by `> : <url>` causes a panic
+/// in `firstpass.rs:1540:38` (unwrap on None).
+///
+/// Escapes the colon in `> : ` → `> :\ ` so pulldown-cmark doesn't recognise
+/// the definition-list continuation pattern.
+pub(super) fn sanitize_blockquote_colons(src: &str) -> Cow<'_, str> {
+    // Quick check: does anything look like a blockquote line?
+    if !src.lines().any(|l| l.starts_with('>')) {
+        return Cow::Borrowed(src);
+    }
+
+    let raw_lines: Vec<&str> = src.lines().collect();
+    let mut result: Vec<String> = raw_lines.iter().map(|l| l.to_string()).collect();
+    let mut changed = false;
+
+    for (i, &line) in raw_lines.iter().enumerate() {
+        // Skip lines that don't start with '>' — only blockquote lines can trigger the bug.
+        if !line.starts_with('>') {
+            continue;
+        }
+
+        // Strip leading '>' characters + spaces to get the blockquote content.
+        let mut rest = line;
+        while let Some(after_gt) = rest.strip_prefix('>') {
+            rest = after_gt;
+            if let Some(after_space) = rest.strip_prefix(' ') {
+                rest = after_space;
+            } else {
+                break;
+            }
+        }
+
+        // If the blockquote content is `: <something>`, escape the colon.
+        if rest.starts_with(": ") {
+            // Find the colon in the original line and escape it.
+            if let Some(colon_pos) = line.find(": ") {
+                let mut escaped = line.to_string();
+                escaped.insert(colon_pos, '\\');
+                result[i] = escaped;
+                changed = true;
+            }
+        }
+    }
+
+    if changed {
+        Cow::Owned(result.join("\n"))
+    } else {
+        Cow::Borrowed(src)
+    }
+}
+
 pub(super) fn parse_fence_line(line: &str) -> Option<FenceInfo<'_>> {
     let mut rest = line;
     let mut prefix_end = 0;

@@ -62,6 +62,13 @@ mod toc;
 mod update;
 mod wrapping;
 
+/// Resolve a path relative to the project root (Cargo manifest directory).
+pub(super) fn fixture_path<P: AsRef<std::path::Path>>(name: P) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src/tests/fixtures")
+        .join(name)
+}
+
 pub(super) static THEME_TEST_LOCK: RwLock<()> = RwLock::new(());
 
 static SYNTAX_SET: LazyLock<Arc<SyntaxSet>> =

@@ -3,7 +3,7 @@ use crate::{
     markdown::{
         build_searchable_lines,
         toc::{toc_levels, TocEntry},
-        CodeBlockInfo, LinkId, LinkSpan,
+        CodeBlockInfo, LinkId, LinkSpan, DEFAULT_LIST_BULLET_SYMBOLS,
     },
     render::{build_status_bar, build_toc_line_with_index, toc_header_line},
     theme::{app_theme, current_theme_selection, theme_preset_index},
@@ -158,6 +158,7 @@ pub(crate) struct App {
     pub(super) plain_lines: Vec<String>,
     pub(super) scroll: usize,
     pub(super) scrollbar_thumb_symbol: String,
+    pub(super) list_bullet_symbols: Vec<String>,
     pub(super) toc: Vec<TocEntry>,
     toc_visible: bool,
     line_number_map: Vec<usize>,
@@ -322,6 +323,10 @@ impl App {
             plain_lines,
             scroll: 0,
             scrollbar_thumb_symbol: DEFAULT_SCROLLBAR_THUMB_SYMBOL.to_string(),
+            list_bullet_symbols: DEFAULT_LIST_BULLET_SYMBOLS
+                .iter()
+                .map(|symbol| (*symbol).to_owned())
+                .collect(),
             toc,
             toc_visible: false,
             line_number_map: Vec::new(),
@@ -483,6 +488,10 @@ impl App {
 
     pub(crate) fn set_scrollbar_thumb_symbol(&mut self, value: String) {
         self.scrollbar_thumb_symbol = value;
+    }
+
+    pub(crate) fn set_list_bullet_symbols(&mut self, value: Vec<String>) {
+        self.list_bullet_symbols = value;
     }
 
     pub(crate) fn set_code_line_numbers(&mut self, value: bool) {

@@ -2,8 +2,7 @@ use super::{App, LinkFlash};
 use crate::markdown::{
     is_callout_icon, is_footnote_number, is_ordered_marker,
     width::{rendered_cluster_width, soft_break_joiner},
-    BLOCKQUOTE_BAR, BULLET_DEEP, BULLET_L1, BULLET_L2, TASK_CHECKED, TASK_CHECKED_ALT,
-    TASK_UNCHECKED,
+    BLOCKQUOTE_BAR, DEFAULT_LIST_BULLET_SYMBOLS, TASK_CHECKED, TASK_CHECKED_ALT, TASK_UNCHECKED,
 };
 use crate::theme::{app_theme, MarkdownTheme};
 use ratatui::text::{Line, Span};
@@ -30,6 +29,7 @@ pub(crate) struct CopyTarget {
 enum Role {
     Text,
     Marker,
+    ListBullet,
     Footnote,
     Padding,
     Border,
@@ -51,9 +51,6 @@ pub(crate) fn is_word_char(prev: Option<char>, c: char, next: Option<char>) -> b
 
 fn is_decoration(symbol: &str) -> bool {
     [
-        BULLET_L1,
-        BULLET_L2,
-        BULLET_DEEP,
         TASK_CHECKED,
         TASK_CHECKED_ALT,
         TASK_UNCHECKED,
@@ -64,11 +61,15 @@ fn is_decoration(symbol: &str) -> bool {
         || BOX_DRAWING.contains(&symbol)
 }
 
-fn is_strippable(cluster: &Cluster<'_>) -> bool {
+fn is_strippable(cluster: &Cluster<'_>, bullet_symbols: &[String]) -> bool {
     match cluster.role {
         Role::Padding => false,
-        Role::Marker | Role::Footnote | Role::Border => true,
-        Role::Text => cluster.symbol.trim().is_empty() || is_decoration(cluster.symbol),
+        Role::Marker | Role::ListBullet | Role::Footnote | Role::Border => true,
+        Role::Text => {
+            cluster.symbol.trim().is_empty()
+                || (!is_list_bullet_symbol(cluster.symbol, bullet_symbols)
+                    && is_decoration(cluster.symbol))
+        }
     }
 }
 
@@ -84,7 +85,44 @@ pub(crate) fn marker_len(span: &Span<'_>, theme: &MarkdownTheme) -> usize {
     }
 }
 
-fn line_clusters<'a>(line: &'a Line<'_>) -> Vec<Cluster<'a>> {
+fn is_list_bullet_symbol(symbol: &str, bullet_symbols: &[String]) -> bool {
+    DEFAULT_LIST_BULLET_SYMBOLS.contains(&symbol)
+        || bullet_symbols
+            .iter()
+            .any(|bullet| bullet.as_str() == symbol)
+}
+
+fn is_list_bullet_marker(
+    span: &Span<'_>,
+    theme: &MarkdownTheme,
+    bullet_symbols: &[String],
+) -> bool {
+    let Some(color) = span.style.fg else {
+        return false;
+    };
+    if color != theme.list_level_1 && color != theme.list_level_2 && color != theme.list_level_3 {
+        return false;
+    }
+
+    let Some(symbol) = span.content.strip_suffix(' ') else {
+        return false;
+    };
+    let mut graphemes = symbol.graphemes(true);
+    let Some(symbol) = graphemes.next() else {
+        return false;
+    };
+    graphemes.next().is_none() && is_list_bullet_symbol(symbol, bullet_symbols)
+}
+
+fn is_task_marker(span: &Span<'_>, theme: &MarkdownTheme) -> bool {
+    match (span.content.as_ref(), span.style.fg) {
+        (TASK_CHECKED | TASK_CHECKED_ALT, Some(color)) => color == theme.task_checked,
+        (TASK_UNCHECKED, Some(color)) => color == theme.task_unchecked,
+        _ => false,
+    }
+}
+
+fn line_clusters<'a>(line: &'a Line<'_>, bullet_symbols: &[String]) -> Vec<Cluster<'a>> {
     let theme = app_theme().markdown;
     let chip_bgs = [theme.inline_code_bg, theme.latex_inline_bg, theme.mark_bg];
     let mut clusters = Vec::new();
@@ -93,6 +131,9 @@ fn line_clusters<'a>(line: &'a Line<'_>) -> Vec<Cluster<'a>> {
         let footnote = span.style.fg == Some(theme.footnote_ref)
             && is_footnote_number(span.content.trim_end());
         let markers = marker_len(span, &theme);
+        let list_bullet = is_list_bullet_marker(span, &theme, bullet_symbols);
+        let task_marker = is_task_marker(span, &theme);
+        let blockquote_marker = span.content == BLOCKQUOTE_BAR;
         let border = span.content == "│";
         let chip = span.style.bg.is_some_and(|bg| chip_bgs.contains(&bg));
         for (idx, symbol) in span.content.graphemes(true).enumerate() {
@@ -104,6 +145,10 @@ fn line_clusters<'a>(line: &'a Line<'_>) -> Vec<Cluster<'a>> {
                 end_col: col,
                 role: if border {
                     Role::Border
+                } else if list_bullet {
+                    Role::ListBullet
+                } else if task_marker || blockquote_marker {
+                    Role::Marker
                 } else if footnote {
                     Role::Footnote
                 } else if idx < markers {
@@ -153,7 +198,7 @@ fn table_cell_clusters(clusters: Vec<Cluster<'_>>, cell: usize) -> Option<Vec<Cl
 
 impl App {
     fn table_cell_at(&self, col: u16, row: u16, line_idx: usize) -> Option<Option<usize>> {
-        let clusters = line_clusters(&self.lines[line_idx]);
+        let clusters = line_clusters(&self.lines[line_idx], &self.list_bullet_symbols);
         let borders = border_positions(&clusters);
         if borders.is_empty() {
             return Some(None);
@@ -177,7 +222,7 @@ impl App {
         let (column, row) = self.screen_cell(col, row)?;
         let line_idx = *self.screen_geometry.row_lines.get(row)?;
         let line_col = (*self.screen_geometry.rows.get(row)?.get(column)?)?;
-        let clusters = line_clusters(&self.lines[line_idx]);
+        let clusters = line_clusters(&self.lines[line_idx], &self.list_bullet_symbols);
         let hit = clusters
             .iter()
             .position(|c| c.start_col <= line_col && line_col < c.end_col)?;
@@ -185,7 +230,7 @@ impl App {
         let char_at = |idx: usize| {
             clusters
                 .get(idx)
-                .filter(|c| c.role != Role::Footnote)
+                .filter(|c| c.role != Role::Footnote && c.role != Role::ListBullet)
                 .and_then(|c| c.symbol.chars().next())
         };
         let is_word = |idx: usize| {
@@ -239,16 +284,25 @@ impl App {
         let mut ranges = Vec::new();
         for (idx, line) in self.lines.iter().enumerate().take(end + 1).skip(start) {
             let clusters = match cell {
-                Some(cell) => match table_cell_clusters(line_clusters(line), cell) {
-                    Some(clusters) => clusters,
-                    None => continue,
-                },
-                None => line_clusters(line),
+                Some(cell) => {
+                    match table_cell_clusters(line_clusters(line, &self.list_bullet_symbols), cell)
+                    {
+                        Some(clusters) => clusters,
+                        None => continue,
+                    }
+                }
+                None => line_clusters(line, &self.list_bullet_symbols),
             };
-            let Some(first) = clusters.iter().position(|c| !is_strippable(c)) else {
+            let Some(first) = clusters
+                .iter()
+                .position(|c| !is_strippable(c, &self.list_bullet_symbols))
+            else {
                 continue;
             };
-            let last = clusters.iter().rposition(|c| !is_strippable(c)).unwrap();
+            let last = clusters
+                .iter()
+                .rposition(|c| !is_strippable(c, &self.list_bullet_symbols))
+                .unwrap();
             let kept = &clusters[first..=last];
             let part: String = kept
                 .iter()

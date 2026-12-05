@@ -14,6 +14,14 @@ use crate::theme::{resolve_theme_selection, CustomThemeConfig};
 const DEFAULT_CONFIG: &str = include_str!("../config.toml");
 pub(crate) const DEFAULT_SCROLLBAR_THUMB_SYMBOL: &str = "█";
 
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) enum ListBulletSymbolsSetting {
+    #[default]
+    Unset,
+    Valid(Vec<String>),
+    Invalid,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PageScrollSize {
     Rows(usize),
@@ -71,6 +79,11 @@ pub(crate) struct LeafConfig {
     pub(crate) hyper_link_prefix: Option<String>,
     #[serde(rename = "scrollbar-thumb-symbol")]
     pub(crate) scrollbar_thumb_symbol: Option<String>,
+    #[serde(
+        rename = "list-bullet-symbols",
+        deserialize_with = "deserialize_list_bullet_symbols"
+    )]
+    pub(crate) list_bullet_symbols: ListBulletSymbolsSetting,
     #[serde(rename = "keep-soft-breaks")]
     pub(crate) keep_soft_breaks: Option<bool>,
     #[serde(rename = "scroll-with-enter")]
@@ -101,6 +114,16 @@ impl LeafConfig {
             .unwrap_or(DEFAULT_SCROLLBAR_THUMB_SYMBOL)
     }
 
+    pub(crate) fn resolved_list_bullet_symbols(&self) -> Vec<String> {
+        match &self.list_bullet_symbols {
+            ListBulletSymbolsSetting::Valid(symbols) if !symbols.is_empty() => symbols.clone(),
+            _ => crate::markdown::DEFAULT_LIST_BULLET_SYMBOLS
+                .iter()
+                .map(|symbol| (*symbol).to_owned())
+                .collect(),
+        }
+    }
+
     pub(crate) fn validate_scrollbar_thumb_symbol(&mut self) -> Option<&'static str> {
         if self
             .scrollbar_thumb_symbol
@@ -109,6 +132,22 @@ impl LeafConfig {
         {
             self.scrollbar_thumb_symbol = None;
             Some("scrollbar-thumb-symbol is invalid, using default")
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn validate_list_bullet_symbols(&mut self) -> Option<&'static str> {
+        let invalid = match &self.list_bullet_symbols {
+            ListBulletSymbolsSetting::Unset => false,
+            ListBulletSymbolsSetting::Valid(symbols) => !symbols
+                .iter()
+                .all(|symbol| is_valid_list_bullet_symbol(symbol)),
+            ListBulletSymbolsSetting::Invalid => true,
+        };
+        if invalid {
+            self.list_bullet_symbols = ListBulletSymbolsSetting::Invalid;
+            Some("list-bullet-symbols is invalid, using defaults")
         } else {
             None
         }
@@ -148,6 +187,27 @@ where
     })
 }
 
+fn deserialize_list_bullet_symbols<'de, D>(
+    deserializer: D,
+) -> Result<ListBulletSymbolsSetting, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value = toml::Value::deserialize(deserializer)?;
+    let Some(values) = value.as_array() else {
+        return Ok(ListBulletSymbolsSetting::Invalid);
+    };
+
+    let mut symbols = Vec::with_capacity(values.len());
+    for value in values {
+        let Some(symbol) = value.as_str() else {
+            return Ok(ListBulletSymbolsSetting::Invalid);
+        };
+        symbols.push(symbol.to_owned());
+    }
+    Ok(ListBulletSymbolsSetting::Valid(symbols))
+}
+
 fn deserialize_lenient_i32<'de, D>(deserializer: D) -> Result<Option<i32>, D::Error>
 where
     D: Deserializer<'de>,
@@ -177,6 +237,14 @@ pub(crate) fn is_valid_hyper_link_prefix(prefix: &str) -> bool {
 }
 
 pub(crate) fn is_valid_scrollbar_thumb_symbol(symbol: &str) -> bool {
+    is_valid_visible_single_cell_symbol(symbol)
+}
+
+pub(crate) fn is_valid_list_bullet_symbol(symbol: &str) -> bool {
+    is_valid_visible_single_cell_symbol(symbol)
+}
+
+fn is_valid_visible_single_cell_symbol(symbol: &str) -> bool {
     let mut graphemes = symbol.graphemes(true);
     let Some(grapheme) = graphemes.next() else {
         return false;
@@ -216,6 +284,9 @@ pub(crate) fn load_config(overrides: &CliOverrides) -> (LeafConfig, Option<Strin
         warnings.push("page-scroll-size is invalid, using default (20rows)".to_string());
     }
     if let Some(warning) = config.validate_scrollbar_thumb_symbol() {
+        warnings.push(warning.to_string());
+    }
+    if let Some(warning) = config.validate_list_bullet_symbols() {
         warnings.push(warning.to_string());
     }
 

@@ -1,6 +1,8 @@
 use super::super::{test_assets, test_md_theme, test_syntax_set, test_theme_set};
 use crate::app::{App, AppConfig};
-use crate::markdown::{parse_markdown_with_width, ParseResult};
+use crate::markdown::{
+    parse_markdown_with_width, parse_markdown_with_width_and_bullets, ParseResult,
+};
 use ratatui::{backend::TestBackend, buffer::Buffer, Terminal};
 
 pub(crate) fn parse_markdown_for_test(source: &str, parse_width: usize) -> ParseResult {
@@ -24,7 +26,38 @@ pub(crate) fn markdown_app(
     filepath: Option<&str>,
 ) -> App {
     let parsed = parse_markdown_for_test(source, parse_width);
-    let mut app = App::new_with_source(
+    let mut app = new_empty_markdown_app(source, filename, filepath);
+    app.replace_content(parsed);
+    app
+}
+
+pub(crate) fn markdown_app_with_bullet_symbols(
+    source: &str,
+    parse_width: usize,
+    filename: &str,
+    filepath: Option<&str>,
+    bullet_symbols: &[String],
+) -> App {
+    let (ss, theme) = test_assets();
+    let parsed = parse_markdown_with_width_and_bullets(
+        source,
+        &ss,
+        &theme,
+        parse_width,
+        &test_md_theme(),
+        false,
+        true,
+        true,
+        bullet_symbols,
+    );
+    let mut app = new_empty_markdown_app(source, filename, filepath);
+    app.set_list_bullet_symbols(bullet_symbols.to_vec());
+    app.replace_content(parsed);
+    app
+}
+
+fn new_empty_markdown_app(source: &str, filename: &str, filepath: Option<&str>) -> App {
+    App::new_with_source(
         Vec::new(),
         Vec::new(),
         AppConfig {
@@ -35,9 +68,7 @@ pub(crate) fn markdown_app(
             filepath: filepath.map(Into::into),
             last_file_state: None,
         },
-    );
-    app.replace_content(parsed);
-    app
+    )
 }
 
 pub(crate) fn draw_app(app: &mut App, width: u16, height: u16) -> Buffer {

@@ -438,6 +438,72 @@ fn invalid_scrollbar_thumb_symbol_warns_and_uses_default() {
 }
 
 #[test]
+fn list_bullet_symbols_default_and_parse() {
+    use crate::config::ListBulletSymbolsSetting;
+
+    let defaults = vec!["•".to_string(), "◦".to_string(), "▸".to_string()];
+    let missing: LeafConfig = toml::from_str("").unwrap();
+    assert_eq!(missing.resolved_list_bullet_symbols(), defaults);
+
+    let empty: LeafConfig = toml::from_str("list-bullet-symbols = []").unwrap();
+    assert_eq!(empty.resolved_list_bullet_symbols(), defaults);
+
+    let config: LeafConfig = toml::from_str(r#"list-bullet-symbols = ["-", "◦", "▸"]"#).unwrap();
+    assert_eq!(
+        config.list_bullet_symbols,
+        ListBulletSymbolsSetting::Valid(vec!["-".into(), "◦".into(), "▸".into()])
+    );
+    assert_eq!(
+        config.resolved_list_bullet_symbols(),
+        vec!["-".to_string(), "◦".to_string(), "▸".to_string()]
+    );
+}
+
+#[test]
+fn list_bullet_symbols_require_visible_single_cell_graphemes() {
+    use crate::config::is_valid_list_bullet_symbol;
+
+    for symbol in ["", "ab", " ", "\u{001b}", "界"] {
+        assert!(
+            !is_valid_list_bullet_symbol(symbol),
+            "expected {symbol:?} to be invalid"
+        );
+    }
+    for symbol in ["-", "•", "e\u{0301}"] {
+        assert!(
+            is_valid_list_bullet_symbol(symbol),
+            "expected {symbol:?} to be valid"
+        );
+    }
+}
+
+#[test]
+fn invalid_list_bullet_symbols_warn_and_use_defaults() {
+    use crate::config::ListBulletSymbolsSetting;
+
+    for source in [
+        r#"list-bullet-symbols = ["-", "ab"]"#,
+        r#"list-bullet-symbols = ["-", 42]"#,
+        r#"list-bullet-symbols = "not an array""#,
+    ] {
+        let mut config: LeafConfig = toml::from_str(source).unwrap();
+
+        assert_eq!(
+            config.validate_list_bullet_symbols(),
+            Some("list-bullet-symbols is invalid, using defaults")
+        );
+        assert_eq!(
+            config.list_bullet_symbols,
+            ListBulletSymbolsSetting::Invalid
+        );
+        assert_eq!(
+            config.resolved_list_bullet_symbols(),
+            vec!["•".to_string(), "◦".to_string(), "▸".to_string()]
+        );
+    }
+}
+
+#[test]
 fn parse_scroll_with_enter_true() {
     let toml = r#"scroll-with-enter = true"#;
     let config: LeafConfig = toml::from_str(toml).unwrap();

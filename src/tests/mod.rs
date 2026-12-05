@@ -52,6 +52,7 @@ mod render_hunk_header;
 mod render_intra_line;
 mod render_popup;
 mod render_preview;
+mod render_scrollbar;
 mod render_split_body;
 mod render_split_frame;
 mod render_sticky;

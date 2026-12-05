@@ -396,6 +396,48 @@ fn parse_hyper_link_prefix() {
 }
 
 #[test]
+fn scrollbar_thumb_symbol_defaults_and_parses() {
+    let missing: LeafConfig = toml::from_str("").unwrap();
+    assert_eq!(
+        missing.resolved_scrollbar_thumb_symbol(),
+        crate::config::DEFAULT_SCROLLBAR_THUMB_SYMBOL
+    );
+
+    let config: LeafConfig = toml::from_str(r#"scrollbar-thumb-symbol = "┃""#).unwrap();
+    assert_eq!(config.scrollbar_thumb_symbol.as_deref(), Some("┃"));
+    assert_eq!(config.resolved_scrollbar_thumb_symbol(), "┃");
+}
+
+#[test]
+fn scrollbar_thumb_symbol_requires_a_visible_single_cell_grapheme() {
+    use crate::config::is_valid_scrollbar_thumb_symbol;
+
+    for symbol in ["", "ab", " ", "\u{001b}", "界"] {
+        assert!(
+            !is_valid_scrollbar_thumb_symbol(symbol),
+            "expected {symbol:?} to be invalid"
+        );
+    }
+    for symbol in ["█", "┃", "e\u{0301}"] {
+        assert!(
+            is_valid_scrollbar_thumb_symbol(symbol),
+            "expected {symbol:?} to be valid"
+        );
+    }
+}
+
+#[test]
+fn invalid_scrollbar_thumb_symbol_warns_and_uses_default() {
+    let mut config: LeafConfig = toml::from_str(r#"scrollbar-thumb-symbol = "界""#).unwrap();
+
+    assert_eq!(
+        config.validate_scrollbar_thumb_symbol(),
+        Some("scrollbar-thumb-symbol is invalid, using default")
+    );
+    assert_eq!(config.resolved_scrollbar_thumb_symbol(), "█");
+}
+
+#[test]
 fn parse_scroll_with_enter_true() {
     let toml = r#"scroll-with-enter = true"#;
     let config: LeafConfig = toml::from_str(toml).unwrap();

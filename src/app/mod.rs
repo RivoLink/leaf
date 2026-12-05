@@ -1,4 +1,5 @@
 use crate::{
+    config::DEFAULT_SCROLLBAR_THUMB_SYMBOL,
     markdown::{
         build_searchable_lines,
         toc::{toc_levels, TocEntry},
@@ -156,6 +157,7 @@ pub(crate) struct App {
     pub(super) lines: Vec<Line<'static>>,
     pub(super) plain_lines: Vec<String>,
     pub(super) scroll: usize,
+    pub(super) scrollbar_thumb_symbol: String,
     pub(super) toc: Vec<TocEntry>,
     toc_visible: bool,
     line_number_map: Vec<usize>,
@@ -319,6 +321,7 @@ impl App {
             lines,
             plain_lines,
             scroll: 0,
+            scrollbar_thumb_symbol: DEFAULT_SCROLLBAR_THUMB_SYMBOL.to_string(),
             toc,
             toc_visible: false,
             line_number_map: Vec::new(),
@@ -476,6 +479,10 @@ impl App {
 
     pub(crate) fn set_diff_line_numbers(&mut self, value: bool) {
         self.diff_line_numbers = value;
+    }
+
+    pub(crate) fn set_scrollbar_thumb_symbol(&mut self, value: String) {
+        self.scrollbar_thumb_symbol = value;
     }
 
     pub(crate) fn set_code_line_numbers(&mut self, value: bool) {

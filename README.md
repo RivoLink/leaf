@@ -292,6 +292,7 @@ keep-soft-breaks = true      # keep source line breaks inside paragraphs
 tab-title-length = -1        # terminal tab title truncation (min: 20, -1: no truncation)
 file-history-length = 0      # recent file history length (0 disables, max: 50)
 hyper-link-prefix = "#"      # single character before link text ("" for none)
+scrollbar-thumb-symbol = "█" # visible grapheme with width 1 (default)
 scroll-with-enter = false    # enable preview scrolling with Enter and Alt+Enter
 page-scroll-size = "20rows"  # scroll distance for u/d and PageUp/PageDown keys
 ```

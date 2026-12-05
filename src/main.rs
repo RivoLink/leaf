@@ -670,6 +670,7 @@ fn main() -> Result<()> {
             last_file_state,
         },
     );
+    app.set_scrollbar_thumb_symbol(user_config.resolved_scrollbar_thumb_symbol().to_string());
     app.set_diff_line_numbers(main_line_numbers);
     app.set_links(link_urls, link_spans);
     app.set_code_blocks(code_blocks);

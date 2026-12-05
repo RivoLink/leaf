@@ -57,6 +57,18 @@ heading_1 = [1, 2, 3]
     assert_eq!(custom.base_preset, ThemePreset::Arctic);
     assert_eq!(custom.theme.syntax_theme_name.as_ref(), "InspiredGitHub");
     assert_eq!(custom.theme.ui.content_bg, Color::Rgb(17, 34, 51));
+    assert_eq!(
+        custom.theme.ui.scrollbar_track,
+        crate::theme::theme_by_preset(ThemePreset::Arctic)
+            .ui
+            .scrollbar_track
+    );
+    assert_eq!(
+        custom.theme.ui.scrollbar_thumb,
+        crate::theme::theme_by_preset(ThemePreset::Arctic)
+            .ui
+            .scrollbar_thumb
+    );
     assert_eq!(custom.theme.markdown.heading_1, Color::Rgb(1, 2, 3));
     assert_eq!(
         custom.theme.markdown.heading_2,
@@ -64,6 +76,29 @@ heading_1 = [1, 2, 3]
             .markdown
             .heading_2
     );
+}
+
+#[test]
+fn custom_theme_overrides_scrollbar_colors() {
+    let custom: CustomThemeConfig = toml::from_str(
+        r##"
+base = "arctic"
+
+[ui]
+scrollbar_track = "#445566"
+scrollbar_thumb = "#112233"
+"##,
+    )
+    .unwrap();
+    let mut themes = BTreeMap::new();
+    themes.insert("custom".to_string(), custom);
+    let selection = resolve_theme_selection("custom", &themes, None, None).unwrap();
+    let ThemeSelection::Custom(custom) = selection else {
+        panic!("expected custom theme selection");
+    };
+
+    assert_eq!(custom.theme.ui.scrollbar_track, Color::Rgb(68, 85, 102));
+    assert_eq!(custom.theme.ui.scrollbar_thumb, Color::Rgb(17, 34, 51));
 }
 
 #[test]

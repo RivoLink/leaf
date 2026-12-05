@@ -62,6 +62,8 @@ pub(crate) struct UiTheme {
     pub(crate) toc_bg: Color,
     pub(crate) toc_border: Color,
     pub(crate) content_bg: Color,
+    pub(crate) scrollbar_track: Color,
+    pub(crate) scrollbar_thumb: Color,
     pub(crate) scrollbar_hover: Color,
     pub(crate) status_bg: Color,
     pub(crate) status_separator: Color,

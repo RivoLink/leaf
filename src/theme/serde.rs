@@ -95,6 +95,8 @@ theme_overrides!(UiThemeOverrides for UiTheme {
     toc_bg,
     toc_border,
     content_bg,
+    scrollbar_track,
+    scrollbar_thumb,
     scrollbar_hover,
     status_bg,
     status_separator,

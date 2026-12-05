@@ -1,4 +1,5 @@
 use crate::theme::MarkdownTheme;
+#[cfg(feature = "mermaid")]
 use mmdflux::{render_diagram, OutputFormat, RenderConfig};
 use ratatui::{style::Style, text::Span};
 use std::fmt::Write;
@@ -34,7 +35,7 @@ pub(crate) fn render(content: &str, max_width: usize) -> Result<String, Fallback
         return Err(fallback(narrowest));
     }
 
-    let rendered = render_diagram(trimmed, OutputFormat::Text, &RenderConfig::default()).ok();
+    let rendered = layout(trimmed);
     let parsed = rendered.is_some();
     if let Some(rendered) = rendered.and_then(&mut accept) {
         return Ok(rendered);
@@ -46,11 +47,7 @@ pub(crate) fn render(content: &str, max_width: usize) -> Result<String, Fallback
         }
         if !horizontal_class_layout_cannot_fit(trimmed, max_width) {
             if let Some(horizontal) = use_horizontal_class_direction(trimmed) {
-                if let Some(rendered) =
-                    render_diagram(&horizontal, OutputFormat::Text, &RenderConfig::default())
-                        .ok()
-                        .and_then(&mut accept)
-                {
+                if let Some(rendered) = layout(&horizontal).and_then(&mut accept) {
                     return Ok(rendered);
                 }
             }
@@ -65,14 +62,24 @@ pub(crate) fn render(content: &str, max_width: usize) -> Result<String, Fallback
     }
 
     if let Some(rendered) = use_vertical_direction(trimmed)
-        .and_then(|vertical| {
-            render_diagram(&vertical, OutputFormat::Text, &RenderConfig::default()).ok()
-        })
+        .and_then(|vertical| layout(&vertical))
         .and_then(&mut accept)
     {
         return Ok(rendered);
     }
     Err(fallback(narrowest))
+}
+
+#[cfg(feature = "mermaid")]
+fn layout(src: &str) -> Option<String> {
+    render_diagram(src, OutputFormat::Text, &RenderConfig::default()).ok()
+}
+
+// Without the `mermaid` feature, only pie charts are drawn; other diagrams
+// show their source.
+#[cfg(not(feature = "mermaid"))]
+fn layout(_src: &str) -> Option<String> {
+    None
 }
 
 fn fallback(narrowest: Option<usize>) -> Fallback {
@@ -709,6 +716,7 @@ mod tests {
         assert!(!horizontal_class_layout_cannot_fit(content, 10));
     }
 
+    #[cfg(feature = "mermaid")]
     #[test]
     fn vertical_class_layout_minimum_width_is_included_in_fallback() {
         let content = "classDiagram\n  class Aaaaaaaaaaaaaaaaaaaa\n  class Bbbbbbbbbbbbbbbbbbbb\n";

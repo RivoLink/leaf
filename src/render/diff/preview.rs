@@ -354,7 +354,7 @@ pub(crate) fn render_diff_preview_panel(f: &mut Frame, app: &App, area: Rect, co
             .end_symbol(None)
             .track_symbol(Some("│"))
             .track_style(Style::default().fg(theme.ui.scrollbar_track))
-            .thumb_symbol("█")
+            .thumb_symbol(&app.scrollbar_thumb_symbol)
             .thumb_style(Style::default().fg(theme.ui.scrollbar_thumb));
         if mouse_on_thumb || app.scrollbar_dragging {
             scrollbar = scrollbar.thumb_style(Style::default().fg(theme.ui.scrollbar_hover));

@@ -131,6 +131,11 @@ watch = false
 # Default: "#"
 # hyper-link-prefix = "#"
 
+# Symbol used for the scrollbar thumb.
+# Must be one visible grapheme with a rendered width of exactly one cell.
+# Default: "█"
+# scrollbar-thumb-symbol = "█"
+
 # Scroll the preview with Enter
 # Enter scrolls down and Alt+Enter scrolls up, one line at a time.
 # During an active search, Enter still jumps to the next match.

@@ -12,6 +12,7 @@ use crate::picker_width::{parse_picker_width_spec, PickerWidthSpec};
 use crate::theme::{resolve_theme_selection, CustomThemeConfig};
 
 const DEFAULT_CONFIG: &str = include_str!("../config.toml");
+pub(crate) const DEFAULT_SCROLLBAR_THUMB_SYMBOL: &str = "█";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PageScrollSize {
@@ -68,6 +69,8 @@ pub(crate) struct LeafConfig {
     pub(crate) file_history_length: Option<i32>,
     #[serde(rename = "hyper-link-prefix")]
     pub(crate) hyper_link_prefix: Option<String>,
+    #[serde(rename = "scrollbar-thumb-symbol")]
+    pub(crate) scrollbar_thumb_symbol: Option<String>,
     #[serde(rename = "keep-soft-breaks")]
     pub(crate) keep_soft_breaks: Option<bool>,
     #[serde(rename = "scroll-with-enter")]
@@ -89,6 +92,25 @@ impl LeafConfig {
             PageScrollSizeSetting::Unset | PageScrollSizeSetting::Invalid => {
                 PageScrollSize::default()
             }
+        }
+    }
+
+    pub(crate) fn resolved_scrollbar_thumb_symbol(&self) -> &str {
+        self.scrollbar_thumb_symbol
+            .as_deref()
+            .unwrap_or(DEFAULT_SCROLLBAR_THUMB_SYMBOL)
+    }
+
+    pub(crate) fn validate_scrollbar_thumb_symbol(&mut self) -> Option<&'static str> {
+        if self
+            .scrollbar_thumb_symbol
+            .as_deref()
+            .is_some_and(|symbol| !is_valid_scrollbar_thumb_symbol(symbol))
+        {
+            self.scrollbar_thumb_symbol = None;
+            Some("scrollbar-thumb-symbol is invalid, using default")
+        } else {
+            None
         }
     }
 }
@@ -154,6 +176,22 @@ pub(crate) fn is_valid_hyper_link_prefix(prefix: &str) -> bool {
     prefix.graphemes(true).take(2).count() <= 1 && !prefix.chars().any(char::is_whitespace)
 }
 
+pub(crate) fn is_valid_scrollbar_thumb_symbol(symbol: &str) -> bool {
+    let mut graphemes = symbol.graphemes(true);
+    let Some(grapheme) = graphemes.next() else {
+        return false;
+    };
+    if graphemes.next().is_some()
+        || grapheme
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
+    {
+        return false;
+    }
+
+    crate::markdown::width::rendered_cluster_width(grapheme) == 1
+}
+
 pub(crate) fn load_config(overrides: &CliOverrides) -> (LeafConfig, Option<String>) {
     let Some(path) = config_path() else {
         return (LeafConfig::default(), None);
@@ -176,6 +214,9 @@ pub(crate) fn load_config(overrides: &CliOverrides) -> (LeafConfig, Option<Strin
     let mut warnings: Vec<String> = Vec::new();
     if config.page_scroll_size == PageScrollSizeSetting::Invalid {
         warnings.push("page-scroll-size is invalid, using default (20rows)".to_string());
+    }
+    if let Some(warning) = config.validate_scrollbar_thumb_symbol() {
+        warnings.push(warning.to_string());
     }
 
     let leaf_theme_overrides = std::env::var("LEAF_THEME").is_ok_and(|s| !s.is_empty());

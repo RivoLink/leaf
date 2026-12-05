@@ -50,7 +50,7 @@ mod navigation;
 use navigation::NumkeyCycleState;
 
 mod content;
-pub(crate) use content::{FileChange, FileState};
+pub(crate) use content::{read_file_state, FileChange, FileState};
 
 pub(crate) mod mode;
 pub(crate) use mode::{AppMode, DiffSource, DiffSpec, DiffState, PreviewPair};

@@ -193,6 +193,7 @@ fn wrapped_repeated_destinations_keep_distinct_ids_and_continuations() {
     assert_eq!(first_rows, ["#one two three ", "four five six ", "seven"]);
 }
 
+#[cfg(feature = "latex")]
 #[test]
 fn mixed_style_mapping_does_not_depend_on_link_color() {
     let (ss, theme) = test_assets();

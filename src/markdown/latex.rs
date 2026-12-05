@@ -1,3 +1,4 @@
+#[cfg(feature = "latex")]
 use std::{cell::Cell, panic, sync::Once};
 use unicode_width::UnicodeWidthStr;
 
@@ -8,6 +9,7 @@ pub(crate) fn to_unicode(text: &str) -> String {
 }
 
 // unicodeit 0.2 panics on certain inputs (e.g. \not\\h)
+#[cfg(feature = "latex")]
 fn replace_or_keep(text: &str) -> String {
     thread_local! {
         static SILENCE_PANIC: Cell<bool> = const { Cell::new(false) };
@@ -26,6 +28,12 @@ fn replace_or_keep(text: &str) -> String {
     let result = panic::catch_unwind(|| unicodeit::replace(text));
     SILENCE_PANIC.set(false);
     result.unwrap_or_else(|_| text.to_string())
+}
+
+// Without the `latex` feature, TeX commands are shown as written.
+#[cfg(not(feature = "latex"))]
+fn replace_or_keep(text: &str) -> String {
+    text.to_string()
 }
 
 fn strip_command_spaces(input: &str) -> String {

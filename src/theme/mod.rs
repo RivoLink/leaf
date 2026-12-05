@@ -1,5 +1,7 @@
 mod presets;
+#[cfg(feature = "cli")]
 mod resolution;
+#[cfg(feature = "cli")]
 mod serde;
 
 use ratatui::style::Color;
@@ -8,14 +10,16 @@ use syntect::{highlighting::Theme, highlighting::ThemeSet};
 
 use presets::{ARCTIC_THEME, FOREST_THEME, OCEAN_DARK_THEME, SOLARIZED_DARK_THEME};
 
+#[cfg(feature = "cli")]
 pub(crate) use self::serde::CustomThemeConfig;
-#[cfg(test)]
+#[cfg(all(test, feature = "cli"))]
 pub(crate) use resolution::parse_theme_color;
+#[cfg(feature = "cli")]
 pub(crate) use resolution::{resolve_theme_selection, validate_theme_syntax};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
-pub(crate) enum ThemePreset {
+pub enum ThemePreset {
     Arctic = 0,
     Forest = 1,
     OceanDark = 2,
@@ -99,54 +103,54 @@ pub(crate) struct UiTheme {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct MarkdownTheme {
-    pub(crate) search_highlight_bg: Color,
-    pub(crate) search_match_bg: Color,
-    pub(crate) code_gutter: Color,
-    pub(crate) blockquote_marker: Color,
-    pub(crate) list_level_1: Color,
-    pub(crate) list_level_2: Color,
-    pub(crate) list_level_3: Color,
-    pub(crate) ordered_list: Color,
-    pub(crate) table_border: Color,
-    pub(crate) table_separator: Color,
-    pub(crate) table_header: Color,
-    pub(crate) table_cell: Color,
-    pub(crate) heading_1: Color,
-    pub(crate) heading_2: Color,
-    pub(crate) heading_3: Color,
-    pub(crate) heading_4: Color,
-    pub(crate) heading_other: Color,
-    pub(crate) heading_underline: Color,
-    pub(crate) code_frame: Color,
-    pub(crate) code_label: Color,
-    pub(crate) inline_code_fg: Color,
-    pub(crate) inline_code_bg: Color,
-    pub(crate) rule: Color,
-    pub(crate) link_icon: Color,
-    pub(crate) link_text: Color,
-    pub(crate) link_hover: Color,
-    pub(crate) blockquote_text: Color,
-    pub(crate) text: Color,
-    pub(crate) strong_text: Color,
-    pub(crate) latex_inline_fg: Color,
-    pub(crate) latex_inline_bg: Color,
-    pub(crate) latex_block_fg: Color,
-    pub(crate) mermaid_keyword: Color,
-    pub(crate) mermaid_arrow: Color,
-    pub(crate) mermaid_label: Color,
-    pub(crate) mermaid_block_fg: Color,
-    pub(crate) mark_fg: Color,
-    pub(crate) mark_bg: Color,
-    pub(crate) task_checked: Color,
-    pub(crate) task_unchecked: Color,
-    pub(crate) alert_note: Color,
-    pub(crate) alert_tip: Color,
-    pub(crate) alert_important: Color,
-    pub(crate) alert_warning: Color,
-    pub(crate) alert_caution: Color,
-    pub(crate) footnote_ref: Color,
-    pub(crate) footnote_text: Color,
+pub struct MarkdownTheme {
+    pub search_highlight_bg: Color,
+    pub search_match_bg: Color,
+    pub code_gutter: Color,
+    pub blockquote_marker: Color,
+    pub list_level_1: Color,
+    pub list_level_2: Color,
+    pub list_level_3: Color,
+    pub ordered_list: Color,
+    pub table_border: Color,
+    pub table_separator: Color,
+    pub table_header: Color,
+    pub table_cell: Color,
+    pub heading_1: Color,
+    pub heading_2: Color,
+    pub heading_3: Color,
+    pub heading_4: Color,
+    pub heading_other: Color,
+    pub heading_underline: Color,
+    pub code_frame: Color,
+    pub code_label: Color,
+    pub inline_code_fg: Color,
+    pub inline_code_bg: Color,
+    pub rule: Color,
+    pub link_icon: Color,
+    pub link_text: Color,
+    pub link_hover: Color,
+    pub blockquote_text: Color,
+    pub text: Color,
+    pub strong_text: Color,
+    pub latex_inline_fg: Color,
+    pub latex_inline_bg: Color,
+    pub latex_block_fg: Color,
+    pub mermaid_keyword: Color,
+    pub mermaid_arrow: Color,
+    pub mermaid_label: Color,
+    pub mermaid_block_fg: Color,
+    pub mark_fg: Color,
+    pub mark_bg: Color,
+    pub task_checked: Color,
+    pub task_unchecked: Color,
+    pub alert_note: Color,
+    pub alert_tip: Color,
+    pub alert_important: Color,
+    pub alert_warning: Color,
+    pub alert_caution: Color,
+    pub footnote_ref: Color,
+    pub footnote_text: Color,
 }
 
 pub(crate) const DEFAULT_PRESET: ThemePreset = ThemePreset::OceanDark;
@@ -268,8 +272,10 @@ pub(crate) fn app_theme() -> AppTheme {
 }
 
 pub(crate) fn current_syntect_theme(themes: &ThemeSet) -> &Theme {
-    let selection = current_theme_selection();
-    let name = selection.syntax_theme_name();
+    syntect_theme(themes, current_theme_selection().syntax_theme_name())
+}
+
+pub(crate) fn syntect_theme<'a>(themes: &'a ThemeSet, name: &str) -> &'a Theme {
     themes
         .themes
         .get(name)

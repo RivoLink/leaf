@@ -1,4 +1,4 @@
-use leaf::{render, render_with_options, RenderOptions, Rendered, Theme, ThemePreset};
+use leaf::{render, render_with_options, LinkSpan, RenderOptions, Rendered, Theme, ThemePreset};
 use ratatui::style::{Color, Modifier};
 use unicode_width::UnicodeWidthStr;
 
@@ -18,6 +18,18 @@ fn text(rendered: &Rendered, line: usize) -> String {
         .spans
         .iter()
         .map(|span| span.content.as_ref())
+        .collect()
+}
+
+fn linked_text(rendered: &Rendered, link: LinkSpan) -> String {
+    let mut col = 0;
+    text(rendered, link.line)
+        .chars()
+        .filter(|ch| {
+            let here = col;
+            col += ch.to_string().width();
+            (link.start_col..link.end_col).contains(&here)
+        })
         .collect()
 }
 
@@ -64,17 +76,7 @@ fn renders_heading_italic_code_and_link() {
     assert_eq!(out.link_spans.len(), 1);
     let link = out.link_spans[0];
     assert_eq!((link.line, link.link), (paragraph, 0));
-    let line = text(&out, paragraph);
-    let mut col = 0;
-    let linked: String = line
-        .chars()
-        .filter(|ch| {
-            let here = col;
-            col += ch.to_string().width();
-            (link.start_col..link.end_col).contains(&here)
-        })
-        .collect();
-    assert!(linked.ends_with("link"), "link span covers {linked:?}");
+    assert_eq!(linked_text(&out, link), "#link");
 
     for i in 0..out.lines.len() {
         assert!(text(&out, i).width() <= 60, "line {i} exceeds the width");
@@ -174,6 +176,64 @@ fn options_turn_off_code_line_numbers() {
     let plain = render_with_options(DOC, 60, &Theme::default(), &options);
     assert!(text(&numbered, find_line(&numbered, "fn main")).starts_with("│1│"));
     assert!(!text(&plain, find_line(&plain, "fn main")).contains("│1│"));
+}
+
+const LINKS: &str = "\
+Read [the docs](https://a.example) and [more](https://b.example).
+
+| Site | Notes |
+|---|---|
+| a | see [ref](https://c.example) here |
+";
+
+fn with_marker(marker: Option<&str>) -> Rendered {
+    let options = RenderOptions {
+        link_marker: marker.map(str::to_owned),
+        ..RenderOptions::default()
+    };
+    render_with_options(LINKS, 60, &Theme::default(), &options)
+}
+
+fn linked_texts(rendered: &Rendered) -> Vec<String> {
+    let texts: Vec<_> = rendered
+        .link_spans
+        .iter()
+        .map(|&link| linked_text(rendered, link))
+        .collect();
+    assert_eq!(
+        rendered
+            .link_spans
+            .iter()
+            .map(|l| l.link)
+            .collect::<Vec<_>>(),
+        [0, 1, 2]
+    );
+    texts
+}
+
+#[test]
+fn empty_link_marker_draws_none() {
+    let out = with_marker(Some(""));
+    assert_eq!(linked_texts(&out), ["the docs", "more", "ref"]);
+    find_line(&out, "Read the docs and more.");
+    find_line(&out, "│ a    │ see ref here │");
+}
+
+#[test]
+fn wide_link_marker_keeps_columns() {
+    let out = with_marker(Some("↗ "));
+    assert_eq!(linked_texts(&out), ["↗ the docs", "↗ more", "↗ ref"]);
+    find_line(&out, "Read ↗ the docs and ↗ more.");
+}
+
+#[test]
+fn link_marker_lasts_one_call() {
+    let default = with_marker(None);
+    assert_eq!(linked_texts(&default), ["#the docs", "#more", "#ref"]);
+    with_marker(Some("→"));
+    let again = with_marker(None);
+    assert_eq!(again.lines, default.lines);
+    assert_eq!(again.link_spans, default.link_spans);
 }
 
 #[test]

@@ -211,7 +211,7 @@ let paragraph = ratatui::widgets::Paragraph::new(rendered.lines);
 // rendered.links holds the URLs, rendered.link_spans where each link sits.
 ```
 
-The first render loads Syntect's bundled syntaxes and themes once for the process. Rendering keeps no other state and can run on any thread. `leaf::render_with_options` turns off code-block line numbers or soft-break preservation. The `latex` feature converts TeX math to Unicode; it installs a process-wide panic hook on first use and needs `panic = "unwind"`.
+The first render loads Syntect's bundled syntaxes and themes once for the process. Rendering keeps no other state and can run on any thread. `leaf::render_with_options` turns off code-block line numbers or soft-break preservation, or swaps the `#` drawn before links for another marker (or none) for that call. The `latex` feature converts TeX math to Unicode; it installs a process-wide panic hook on first use and needs `panic = "unwind"`.
 
 ## Git Diff Viewer
 

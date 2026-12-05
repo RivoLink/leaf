@@ -119,12 +119,15 @@ impl Default for Theme {
 }
 
 /// Rendering switches, defaulting to leaf's own defaults.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RenderOptions {
     /// Number the lines of fenced code blocks.
     pub code_line_numbers: bool,
     /// Keep soft line breaks inside paragraphs instead of joining the lines.
     pub keep_soft_breaks: bool,
+    /// Text drawn before each link's text, for this render only. `None`
+    /// keeps leaf's `#`. `Some(String::new())` draws no marker.
+    pub link_marker: Option<String>,
 }
 
 impl Default for RenderOptions {
@@ -132,6 +135,7 @@ impl Default for RenderOptions {
         Self {
             code_line_numbers: true,
             keep_soft_breaks: true,
+            link_marker: None,
         }
     }
 }
@@ -171,7 +175,8 @@ pub fn render(markdown: &str, width: u16, theme: &Theme) -> Rendered {
 
 /// Renders `markdown` for a pane `width` columns wide.
 ///
-/// Links keep leaf's `#` marker before their text, and [`LinkSpan`] covers it.
+/// Links start with a marker, `#` unless [`RenderOptions::link_marker`] says
+/// otherwise, and [`LinkSpan`] covers it.
 ///
 /// The first call loads syntect's bundled syntaxes and themes, which later
 /// calls share. Rendering keeps no other state, and is safe from any thread.
@@ -181,6 +186,10 @@ pub fn render_with_options(
     theme: &Theme,
     options: &RenderOptions,
 ) -> Rendered {
+    let _marker = options
+        .link_marker
+        .as_deref()
+        .map(markdown::scoped_link_marker);
     let parsed = markdown::parse_markdown_with_width_and_bullets(
         markdown,
         syntax_set(),
@@ -233,3 +242,40 @@ const _: () = {
     assert_send_sync::<RenderOptions>();
     assert_send_sync::<Rendered>();
 };
+
+#[cfg(test)]
+mod link_marker_tests {
+    use super::*;
+
+    fn marker() -> String {
+        markdown::with_link_marker(str::to_owned)
+    }
+
+    #[test]
+    fn a_per_call_marker_restores_the_one_in_effect() {
+        markdown::set_link_marker("@");
+        let options = RenderOptions {
+            link_marker: Some("↗ ".to_string()),
+            ..RenderOptions::default()
+        };
+        let out = render_with_options("[a](https://a.example)", 40, &Theme::default(), &options);
+        assert_eq!(out.lines[0].spans[0].content, "↗ ");
+        assert_eq!(marker(), "@");
+        let out = render("[a](https://a.example)", 40, &Theme::default());
+        assert_eq!(out.lines[0].spans[0].content, "@");
+        markdown::set_link_marker(markdown::DEFAULT_LINK_MARKER);
+    }
+
+    #[test]
+    fn the_marker_is_restored_when_rendering_panics() {
+        markdown::set_link_marker("@");
+        let result = std::panic::catch_unwind(|| {
+            let _guard = markdown::scoped_link_marker("x");
+            assert_eq!(marker(), "x");
+            panic!("render failed");
+        });
+        assert!(result.is_err());
+        assert_eq!(marker(), "@");
+        markdown::set_link_marker(markdown::DEFAULT_LINK_MARKER);
+    }
+}

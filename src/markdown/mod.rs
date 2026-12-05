@@ -85,6 +85,28 @@ pub(crate) fn set_link_marker(marker: &str) {
     });
 }
 
+/// Sets this thread's link marker until the guard drops, unwinding included.
+pub(crate) fn scoped_link_marker(marker: &str) -> LinkMarkerGuard {
+    let previous = LINK_MARKER.with(|c| c.replace(marker.to_string()));
+    LinkMarkerGuard {
+        previous,
+        _same_thread: std::marker::PhantomData,
+    }
+}
+
+pub(crate) struct LinkMarkerGuard {
+    previous: String,
+    // The marker is thread-local, so the guard must drop where it was made.
+    _same_thread: std::marker::PhantomData<*const ()>,
+}
+
+impl Drop for LinkMarkerGuard {
+    fn drop(&mut self) {
+        let previous = std::mem::take(&mut self.previous);
+        LINK_MARKER.with(|c| c.replace(previous));
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum LastBlock {
     Other,

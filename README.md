@@ -195,6 +195,24 @@ fzf --preview 'leaf --inline ansi {}'
 fzf --preview 'leaf --inline ansi:$FZF_PREVIEW_COLUMNS {}'
 ```
 
+## Library Use
+
+The `leaf` library renders Markdown to styled [Ratatui](https://ratatui.rs) lines, the same output the viewer shows. Turn off default features to leave out the binary's dependencies:
+
+```toml
+[dependencies]
+leaf = { package = "leaf-markdown-viewer", git = "https://github.com/RivoLink/leaf", default-features = false }
+```
+
+```rust
+let theme = leaf::Theme::preset(leaf::ThemePreset::OceanDark);
+let rendered = leaf::render("# Title\n\nSome *Markdown* and a [link](https://example.com).", 80, &theme);
+let paragraph = ratatui::widgets::Paragraph::new(rendered.lines);
+// rendered.links holds the URLs, rendered.link_spans where each link sits.
+```
+
+The first render loads Syntect's bundled syntaxes and themes once for the process. Rendering keeps no other state and can run on any thread. `leaf::render_with_options` turns off code-block line numbers or soft-break preservation. The `latex` feature converts TeX math to Unicode; it installs a process-wide panic hook on first use and needs `panic = "unwind"`.
+
 ## Git Diff Viewer
 
 View Git diffs in a navigable TUI with syntax highlighting, side-by-side layout, and file previews.

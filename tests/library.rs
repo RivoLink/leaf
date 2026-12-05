@@ -236,6 +236,28 @@ fn link_marker_lasts_one_call() {
     assert_eq!(again.link_spans, default.link_spans);
 }
 
+const PUNCTUATION: &str = "She said \"hi\" -- it's 'fine'... a---b";
+
+#[test]
+fn smart_punctuation_by_default() {
+    let out = render(PUNCTUATION, 80, &Theme::default());
+    assert_eq!(text(&out, 0), "She said “hi” – it’s ‘fine’… a—b");
+}
+
+#[test]
+fn smart_punctuation_off_keeps_the_text() {
+    let options = RenderOptions {
+        smart_punctuation: false,
+        ..RenderOptions::default()
+    };
+    let out = render_with_options(PUNCTUATION, 80, &Theme::default(), &options);
+    assert_eq!(text(&out, 0), PUNCTUATION);
+    assert_eq!(
+        render_with_options(DOC, 60, &Theme::default(), &RenderOptions::default()).lines,
+        render(DOC, 60, &Theme::default()).lines
+    );
+}
+
 #[test]
 fn narrow_widths_do_not_panic() {
     for width in 0..=12 {

@@ -1,4 +1,5 @@
 use super::{rendered_non_empty_lines, test_assets, test_md_theme};
+use crate::app::App;
 use crate::markdown::{parse_markdown, parse_markdown_with_width};
 use crate::*;
 

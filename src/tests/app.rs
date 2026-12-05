@@ -1,7 +1,7 @@
 use super::{test_assets, test_md_theme};
-use crate::app::{App, AppConfig, FileChange};
+use crate::app::{read_file_state, App, AppConfig, FileChange};
 use crate::cli::parse_cli;
-use crate::markdown::{hash_str, parse_markdown, parse_markdown_with_width, read_file_state};
+use crate::markdown::{hash_str, parse_markdown, parse_markdown_with_width};
 use crate::*;
 use crossterm::event::KeyEventKind;
 use std::{

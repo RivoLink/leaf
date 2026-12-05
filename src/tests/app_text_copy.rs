@@ -590,6 +590,7 @@ fn expired_highlight_is_not_drawn() {
     }
 }
 
+#[cfg(feature = "latex")]
 #[test]
 fn word_copy_skips_footnote_references_but_keeps_math() {
     let _guard = lock_theme_test_state();
@@ -604,6 +605,7 @@ fn word_copy_skips_footnote_references_but_keeps_math() {
     assert_eq!(copy_at("Area $x^2$ here", "x", KeyModifiers::NONE), ["x²"]);
 }
 
+#[cfg(feature = "latex")]
 #[test]
 fn inline_chip_padding_is_highlighted_but_not_copied() {
     let _guard = lock_theme_test_state();

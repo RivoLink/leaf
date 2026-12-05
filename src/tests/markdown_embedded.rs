@@ -3,6 +3,7 @@ use crate::markdown::width::display_width;
 use crate::markdown::{parse_markdown, parse_markdown_with_width};
 use crate::*;
 
+#[cfg(feature = "latex")]
 #[test]
 fn inline_latex_renders_with_latex_style() {
     let (ss, theme) = test_assets();
@@ -33,6 +34,7 @@ fn inline_latex_renders_with_latex_style() {
     );
 }
 
+#[cfg(feature = "latex")]
 #[test]
 fn display_latex_renders_in_framed_block() {
     let (ss, theme) = test_assets();
@@ -54,6 +56,7 @@ fn display_latex_renders_in_framed_block() {
     );
 }
 
+#[cfg(feature = "latex")]
 #[test]
 fn inline_latex_is_searchable() {
     let (ss, theme) = test_assets();
@@ -96,6 +99,7 @@ fn latex_that_breaks_unicodeit_keeps_raw_text() {
     }
 }
 
+#[cfg(feature = "latex")]
 #[test]
 fn superscript_fallback_keeps_caret() {
     let (ss, theme) = test_assets();
@@ -116,6 +120,7 @@ fn superscript_fallback_keeps_caret() {
     );
 }
 
+#[cfg(feature = "latex")]
 #[test]
 fn subscript_fallback_keeps_underscore() {
     let (ss, theme) = test_assets();
@@ -136,6 +141,7 @@ fn subscript_fallback_keeps_underscore() {
     );
 }
 
+#[cfg(feature = "latex")]
 #[test]
 fn nested_script_fallback_keeps_both_markers() {
     let (ss, theme) = test_assets();
@@ -158,6 +164,7 @@ fn nested_script_fallback_keeps_both_markers() {
     );
 }
 
+#[cfg(feature = "latex")]
 #[test]
 fn convertible_scripts_stay_unicode() {
     let (ss, theme) = test_assets();

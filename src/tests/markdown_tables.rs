@@ -1,6 +1,5 @@
 use super::{rendered_non_empty_lines, test_assets, test_md_theme};
 use crate::markdown::{parse_markdown, parse_markdown_with_width};
-use crate::theme::app_theme;
 use crate::*;
 
 #[test]
@@ -18,10 +17,10 @@ fn narrow_tables_fit_render_width_and_wrap_cells() {
 #[test]
 fn table_inline_code_has_code_style() {
     let (ss, theme) = test_assets();
+    let md_theme = test_md_theme();
     let md = "| A |\n|---|\n| `code` |\n";
-    let (lines, _, _, _) = parse_markdown(md, &ss, &theme, &test_md_theme(), false, true).into();
-    let app_theme = app_theme();
-    let theme_colors = &app_theme.markdown;
+    let (lines, _, _, _) = parse_markdown(md, &ss, &theme, &md_theme, false, true).into();
+    let theme_colors = &md_theme;
 
     let has_code_span = lines.iter().any(|line| {
         line.spans.iter().any(|span| {
@@ -37,10 +36,10 @@ fn table_inline_code_has_code_style() {
 #[test]
 fn table_inline_code_has_padding() {
     let (ss, theme) = test_assets();
+    let md_theme = test_md_theme();
     let md = "| A |\n|---|\n| `x` |\n";
-    let (lines, _, _, _) = parse_markdown(md, &ss, &theme, &test_md_theme(), false, true).into();
-    let app_theme = app_theme();
-    let theme_colors = &app_theme.markdown;
+    let (lines, _, _, _) = parse_markdown(md, &ss, &theme, &md_theme, false, true).into();
+    let theme_colors = &md_theme;
 
     let has_padded_span = lines.iter().any(|line| {
         line.spans
@@ -53,13 +52,14 @@ fn table_inline_code_has_padding() {
     );
 }
 
+#[cfg(feature = "latex")]
 #[test]
 fn table_inline_math_renders_with_latex_style() {
     let (ss, theme) = test_assets();
+    let md_theme = test_md_theme();
     let md = "| A |\n|---|\n| $\\alpha$ |\n";
-    let (lines, _, _, _) = parse_markdown(md, &ss, &theme, &test_md_theme(), false, true).into();
-    let app_theme = app_theme();
-    let theme_colors = &app_theme.markdown;
+    let (lines, _, _, _) = parse_markdown(md, &ss, &theme, &md_theme, false, true).into();
+    let theme_colors = &md_theme;
 
     let has_math_span = lines.iter().any(|line| {
         line.spans.iter().any(|span| {
@@ -75,10 +75,10 @@ fn table_inline_math_renders_with_latex_style() {
 #[test]
 fn table_mixed_text_and_code_renders_both_styles() {
     let (ss, theme) = test_assets();
+    let md_theme = test_md_theme();
     let md = "| A |\n|---|\n| hello `world` bye |\n";
-    let (lines, _, _, _) = parse_markdown(md, &ss, &theme, &test_md_theme(), false, true).into();
-    let app_theme = app_theme();
-    let theme_colors = &app_theme.markdown;
+    let (lines, _, _, _) = parse_markdown(md, &ss, &theme, &md_theme, false, true).into();
+    let theme_colors = &md_theme;
 
     let table_line = lines
         .iter()
@@ -174,14 +174,14 @@ fn table_apostrophe_no_split() {
 #[test]
 fn table_long_inline_code_wraps_without_clipping() {
     let (ss, theme) = test_assets();
+    let md_theme = test_md_theme();
     let code = "verylonginlinecodethatcannotfitinasinglenarrowcolumn";
     let md = format!("| Description |\n|---|\n| `{code}` |\n");
     let width = 24;
     let (lines, _, _, _) =
-        parse_markdown_with_width(&md, &ss, &theme, width, &test_md_theme(), false, true, true)
-            .into();
+        parse_markdown_with_width(&md, &ss, &theme, width, &md_theme, false, true, true).into();
     let rendered = rendered_non_empty_lines(&lines);
-    let theme_colors = &app_theme().markdown;
+    let theme_colors = &md_theme;
 
     assert!(
         rendered.iter().all(|line| display_width(line) <= width),
@@ -248,6 +248,7 @@ fn table_cell_with_vs16_emoji_fits_render_width() {
     }
 }
 
+#[cfg(feature = "latex")]
 #[test]
 fn linked_table_inline_variants_retain_one_owner() {
     let (ss, theme) = test_assets();

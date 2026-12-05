@@ -11,26 +11,51 @@ keywords = ["markdown", "terminal", "viewer", "tui", "cli"]
 categories = ["command-line-utilities", "text-processing"]
 authors = ["RivoLink <rivo.link@gmail.com>"]
 
+[lib]
+name = "leaf"
+path = "src/lib.rs"
+
 [[bin]]
 name = "leaf"
-path = "src/main.rs"
+path = "src/bin/leaf.rs"
+required-features = ["cli"]
+doc = false
+
+[features]
+default = ["cli", "latex"]
+# The `leaf` binary: terminal UI, config, self-update, completions.
+cli = [
+    "dep:anyhow",
+    "dep:crossterm",
+    "dep:fs2",
+    "dep:semver",
+    "dep:serde",
+    "dep:sha2",
+    "dep:toml",
+    "dep:ureq",
+    "ratatui/default",
+    "ratatui/unstable-rendered-line-info",
+]
+# Render TeX math as Unicode (unicodeit). Installs a process-wide panic hook
+# on first use to silence unicodeit panics.
+latex = ["dep:unicodeit"]
 
 [dependencies]
-ratatui       = { version = "0.30", features = ["unstable-rendered-line-info"] }
-crossterm     = "0.29"
+ratatui       = { version = "0.30", default-features = false, features = ["std"] }
+crossterm     = { version = "0.29", optional = true }
 pulldown-cmark = "0.13"
 syntect       = { version = "5.2", default-features = false, features = ["default-syntaxes", "default-themes", "regex-onig"] }
-anyhow        = "1.0"
+anyhow        = { version = "1.0", optional = true }
 unicode-width = "0.2"
 unicode-segmentation = "1"
-ureq          = { version = "3", default-features = false, features = ["rustls", "json"] }
-serde         = { version = "1.0", features = ["derive"] }
-semver        = "1.0"
-sha2          = "0.10"
-toml          = "1"
-unicodeit     = "0.2"
+ureq          = { version = "3", default-features = false, features = ["rustls", "json"], optional = true }
+serde         = { version = "1.0", features = ["derive"], optional = true }
+semver        = { version = "1.0", optional = true }
+sha2          = { version = "0.10", optional = true }
+toml          = { version = "1", optional = true }
+unicodeit     = { version = "0.2", optional = true }
 mmdflux       = { version = "2.5", default-features = false }
-fs2           = "0.4"
+fs2           = { version = "0.4", optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-crossterm     = { version = "0.29", features = ["use-dev-tty"] }
+crossterm     = { version = "0.29", features = ["use-dev-tty"], optional = true }

@@ -136,6 +136,11 @@ watch = false
 # Default: "█"
 # scrollbar-thumb-symbol = "█"
 
+# Unordered-list symbols by depth. Deeper levels reuse the last symbol.
+# Each value must be one visible grapheme with a rendered width of one cell.
+# Default: ["•", "◦", "▸"]
+# list-bullet-symbols = ["•", "◦", "▸"]
+
 # Scroll the preview with Enter
 # Enter scrolls down and Alt+Enter scrolls up, one line at a time.
 # During an active search, Enter still jumps to the next match.

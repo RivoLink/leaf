@@ -1,5 +1,6 @@
 use super::common::app_helpers::{
-    draw_app as draw, markdown_app, parse_markdown_for_test, status_text,
+    draw_app as draw, markdown_app, markdown_app_with_bullet_symbols, parse_markdown_for_test,
+    status_text,
 };
 use super::{lock_theme_test_state, test_assets, test_md_theme};
 use crate::{
@@ -340,6 +341,51 @@ fn line_copy_strips_list_quote_and_task_decorations_only() {
             "{source:?}"
         );
     }
+}
+
+#[test]
+fn list_copy_strips_only_the_configured_bullet_prefix() {
+    let _guard = lock_theme_test_state();
+    let bullet_symbols = vec!["x".to_string()];
+    let mut app = markdown_app_with_bullet_symbols(
+        "- first x inside",
+        usize::from(WIDTH) - 3,
+        "copy.md",
+        Some("/docs/copy.md"),
+        &bullet_symbols,
+    );
+    let (ss, _) = test_assets();
+    app.reparse_source(&ss, super::test_theme_set());
+    let buffer = draw(&mut app, WIDTH, HEIGHT);
+    let (copied, _) = double_click(&mut app, text_cell(&buffer, "first"), KeyModifiers::CONTROL);
+
+    assert_eq!(copied, ["first x inside"]);
+}
+
+#[test]
+fn list_copy_preserves_decoration_symbols_used_as_configured_bullets() {
+    let _guard = lock_theme_test_state();
+    let bullet_symbols = vec!["☑".to_string()];
+    let mut app = markdown_app_with_bullet_symbols(
+        "- first ☑ item",
+        usize::from(WIDTH) - 3,
+        "copy.md",
+        Some("/docs/copy.md"),
+        &bullet_symbols,
+    );
+    let buffer = draw(&mut app, WIDTH, HEIGHT);
+    let (copied, _) = double_click(&mut app, text_cell(&buffer, "first"), KeyModifiers::CONTROL);
+
+    assert_eq!(copied, ["first ☑ item"]);
+}
+
+#[test]
+fn list_copy_preserves_bullet_symbols_inside_user_text() {
+    let _guard = lock_theme_test_state();
+    assert_eq!(
+        copy_at("- first • item", "first", KeyModifiers::CONTROL),
+        ["first • item"]
+    );
 }
 
 #[test]

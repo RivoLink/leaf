@@ -1,6 +1,7 @@
 use super::App;
 use crate::markdown::{
-    hash_file_contents, hash_str, parse_markdown_with_width, read_file_state, ParseResult,
+    hash_file_contents, hash_str, parse_markdown_with_width_and_bullets, read_file_state,
+    ParseResult,
 };
 use std::{
     path::PathBuf,
@@ -316,7 +317,7 @@ impl App {
     pub(super) fn parse_current_source(&self, ss: &SyntaxSet, themes: &ThemeSet) -> ParseResult {
         let theme = current_syntect_theme(themes);
         let at = app_theme();
-        parse_markdown_with_width(
+        parse_markdown_with_width_and_bullets(
             &self.source,
             ss,
             theme,
@@ -325,6 +326,7 @@ impl App {
             self.file_mode,
             self.code_line_numbers,
             self.keep_soft_breaks(),
+            &self.list_bullet_symbols,
         )
     }
 

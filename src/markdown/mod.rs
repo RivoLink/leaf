@@ -59,8 +59,7 @@ use lists::{
     ListKind,
 };
 pub(crate) use lists::{
-    is_ordered_marker, BULLET_DEEP, BULLET_L1, BULLET_L2, TASK_CHECKED, TASK_CHECKED_ALT,
-    TASK_UNCHECKED,
+    is_ordered_marker, DEFAULT_LIST_BULLET_SYMBOLS, TASK_CHECKED, TASK_CHECKED_ALT, TASK_UNCHECKED,
 };
 use markers::push_custom_marker_spans;
 use spans::{
@@ -433,6 +432,7 @@ pub(crate) fn parse_markdown(
     )
 }
 
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn parse_markdown_with_width(
     src: &str,
@@ -443,6 +443,31 @@ pub(crate) fn parse_markdown_with_width(
     file_mode: bool,
     code_line_numbers: bool,
     keep_soft_breaks: bool,
+) -> ParseResult {
+    parse_markdown_with_width_and_bullets(
+        src,
+        ss,
+        theme,
+        render_width,
+        theme_colors,
+        file_mode,
+        code_line_numbers,
+        keep_soft_breaks,
+        &[],
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn parse_markdown_with_width_and_bullets(
+    src: &str,
+    ss: &syntect::parsing::SyntaxSet,
+    theme: &syntect::highlighting::Theme,
+    render_width: usize,
+    theme_colors: &MarkdownTheme,
+    file_mode: bool,
+    code_line_numbers: bool,
+    keep_soft_breaks: bool,
+    bullet_symbols: &[String],
 ) -> ParseResult {
     let original_src = src;
     let (src, fm_pairs) = frontmatter::extract_frontmatter(src);
@@ -817,6 +842,7 @@ pub(crate) fn parse_markdown_with_width(
                     last_block,
                     &mut list_stack,
                     start,
+                    bullet_symbols,
                 );
                 last_block = LastBlock::Other;
             }

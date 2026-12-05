@@ -1,5 +1,7 @@
 use super::{rendered_non_empty_lines, test_assets, test_md_theme};
-use crate::markdown::{parse_markdown, parse_markdown_with_width};
+use crate::markdown::{
+    parse_markdown, parse_markdown_with_width, parse_markdown_with_width_and_bullets,
+};
 use crate::markdown::{TASK_CHECKED, TASK_CHECKED_ALT, TASK_UNCHECKED};
 use crate::*;
 
@@ -196,6 +198,89 @@ fn tight_nested_list_three_levels_uses_correct_markers() {
     let rendered = rendered_non_empty_lines(&lines);
 
     assert_eq!(rendered, vec!["• level 1", "  ◦ level 2", "    ▸ level 3"]);
+}
+
+#[test]
+fn configured_bullet_symbols_follow_depth_and_repeat_the_last_symbol() {
+    let (ss, theme) = test_assets();
+    let source = "- level 1\n  - level 2\n    - level 3\n      - level 4\n        - level 5\n          - level 6\n";
+    let bullet_symbols = ["-", "+", "*", "·", "o"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    let parsed = parse_markdown_with_width_and_bullets(
+        source,
+        &ss,
+        &theme,
+        80,
+        &test_md_theme(),
+        false,
+        true,
+        true,
+        &bullet_symbols,
+    );
+
+    assert_eq!(
+        rendered_non_empty_lines(&parsed.lines),
+        vec![
+            "- level 1",
+            "  + level 2",
+            "    * level 3",
+            "      · level 4",
+            "        o level 5",
+            "          o level 6",
+        ]
+    );
+}
+
+#[test]
+fn configured_bullet_spacing_and_wrapped_indentation_are_preserved() {
+    let (ss, theme) = test_assets();
+    let source =
+        "- First item with enough words to wrap across lines and align continuation text.\n";
+    let bullet_symbols = vec!["-".to_string()];
+    let parsed = parse_markdown_with_width_and_bullets(
+        source,
+        &ss,
+        &theme,
+        26,
+        &test_md_theme(),
+        false,
+        true,
+        true,
+        &bullet_symbols,
+    );
+    let rendered = rendered_non_empty_lines(&parsed.lines);
+
+    assert!(rendered[0].starts_with("- First item"));
+    assert!(rendered[1].starts_with("  "));
+    assert!(!rendered[1].starts_with("-"));
+}
+
+#[test]
+fn configured_bullets_do_not_change_ordered_or_task_markers() {
+    let (ss, theme) = test_assets();
+    let source = "- unordered\n\n1. ordered\n\n- [x] checked task\n";
+    let bullet_symbols = vec!["~".to_string()];
+    let parsed = parse_markdown_with_width_and_bullets(
+        source,
+        &ss,
+        &theme,
+        80,
+        &test_md_theme(),
+        false,
+        true,
+        true,
+        &bullet_symbols,
+    );
+    let rendered = rendered_non_empty_lines(&parsed.lines);
+
+    assert!(rendered.contains(&"~ unordered".to_string()));
+    assert!(rendered.contains(&"1. ordered".to_string()));
+    assert!(rendered.iter().any(|line| {
+        line.contains("checked task")
+            && (line.contains(TASK_CHECKED) || line.contains(TASK_CHECKED_ALT))
+    }));
 }
 
 #[test]

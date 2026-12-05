@@ -30,7 +30,9 @@ mod update;
 
 use app::{mode::detect_mode, App, AppConfig, AppMode};
 use cli::{parse_cli, print_usage, print_version, CliOptions};
-use markdown::{hash_str, parse_markdown_with_width, read_file_state, DEFAULT_RENDER_WIDTH};
+use markdown::{
+    hash_str, parse_markdown_with_width_and_bullets, read_file_state, DEFAULT_RENDER_WIDTH,
+};
 use runtime::run;
 use terminal::{finish_with_restore, TerminalSession};
 use theme::{
@@ -607,7 +609,8 @@ fn main() -> Result<()> {
         let format = inline::resolve_format(spec, is_tty);
 
         let at = app_theme();
-        let mut parsed = parse_markdown_with_width(
+        let list_bullet_symbols = user_config.resolved_list_bullet_symbols();
+        let mut parsed = parse_markdown_with_width_and_bullets(
             &src,
             ss,
             &theme,
@@ -616,6 +619,7 @@ fn main() -> Result<()> {
             file_mode,
             code_line_numbers,
             keep_soft_breaks,
+            &list_bullet_symbols,
         );
 
         while parsed.lines.last().is_some_and(|l| {
@@ -633,10 +637,11 @@ fn main() -> Result<()> {
 
     let diff_files = matches!(app_mode, AppMode::Diff).then(|| diff::parse_unified_diff(&src));
     let at = app_theme();
+    let list_bullet_symbols = user_config.resolved_list_bullet_symbols();
     let parsed = if diff_files.is_some() {
         crate::markdown::ParseResult::default()
     } else {
-        parse_markdown_with_width(
+        parse_markdown_with_width_and_bullets(
             &src,
             ss,
             &theme,
@@ -645,6 +650,7 @@ fn main() -> Result<()> {
             file_mode,
             code_line_numbers,
             keep_soft_breaks,
+            &list_bullet_symbols,
         )
     };
     let crate::markdown::ParseResult {
@@ -671,6 +677,7 @@ fn main() -> Result<()> {
         },
     );
     app.set_scrollbar_thumb_symbol(user_config.resolved_scrollbar_thumb_symbol().to_string());
+    app.set_list_bullet_symbols(list_bullet_symbols);
     app.set_diff_line_numbers(main_line_numbers);
     app.set_links(link_urls, link_spans);
     app.set_code_blocks(code_blocks);

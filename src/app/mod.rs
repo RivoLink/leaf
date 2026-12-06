@@ -249,6 +249,7 @@ pub(crate) struct App {
     soft_breaks_override: Option<bool>,
     pub(super) plain_text_file: bool,
     scroll_with_enter: bool,
+    terminal_hyperlinks: bool,
     page_scroll_size: crate::config::PageScrollSize,
     max_width: Option<usize>,
     tab_title_max_filename_len: Option<usize>,
@@ -449,6 +450,7 @@ impl App {
             soft_breaks_override: None,
             plain_text_file: false,
             scroll_with_enter: false,
+            terminal_hyperlinks: false,
             page_scroll_size: crate::config::PageScrollSize::default(),
             max_width: None,
             tab_title_max_filename_len: None,
@@ -520,6 +522,10 @@ impl App {
 
     pub(crate) fn set_scroll_with_enter(&mut self, value: bool) {
         self.scroll_with_enter = value;
+    }
+
+    pub(crate) fn set_terminal_hyperlinks(&mut self, value: bool) {
+        self.terminal_hyperlinks = value;
     }
 
     pub(crate) fn set_page_scroll_size(&mut self, value: crate::config::PageScrollSize) {
@@ -684,6 +690,10 @@ impl App {
 
     pub(crate) fn scroll_with_enter(&self) -> bool {
         self.scroll_with_enter
+    }
+
+    pub(crate) fn terminal_hyperlinks(&self) -> bool {
+        self.terminal_hyperlinks
     }
 
     pub(crate) fn line_number_total(&self) -> usize {

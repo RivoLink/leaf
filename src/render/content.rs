@@ -143,6 +143,9 @@ pub(super) fn render_content_panel(f: &mut Frame, app: &mut App, area: Rect) {
             .wrap(Wrap { trim: false }),
         content_area,
     );
+    if app.terminal_hyperlinks() {
+        super::hyperlinks::apply_terminal_hyperlinks(f.buffer_mut(), app, content_area);
+    }
 
     let (mouse_col, mouse_row) = app.mouse_position;
     let sb_x = area

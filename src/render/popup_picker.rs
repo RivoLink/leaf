@@ -204,9 +204,11 @@ pub(super) fn render_picker_loading_popup(f: &mut Frame, app: &mut App) {
     );
     let inner_height = area.height.saturating_sub(2) as usize;
     let message = if is_failed {
-        app.picker_load_error().unwrap_or("Failed to load files")
+        Some(app.picker_load_error().unwrap_or("Failed to load files"))
+    } else if app.is_picker_loading_message_visible() {
+        Some("Indexing markdown files...")
     } else {
-        "Indexing markdown files..."
+        None
     };
 
     let mut lines = vec![
@@ -244,10 +246,12 @@ pub(super) fn render_picker_loading_popup(f: &mut Frame, app: &mut App) {
     }
 
     lines.push(Line::from(""));
-    lines.push(Line::from(vec![Span::styled(
-        message,
-        Style::default().fg(theme.ui.toc_primary_inactive),
-    )]));
+    if let Some(message) = message {
+        lines.push(Line::from(vec![Span::styled(
+            message,
+            Style::default().fg(theme.ui.toc_primary_inactive),
+        )]));
+    }
 
     while lines.len() < inner_height.saturating_sub(2) {
         lines.push(Line::from(""));
@@ -537,11 +541,13 @@ pub(super) fn render_history_loading_popup(f: &mut Frame, app: &mut App) {
             ),
         ]),
         Line::from(""),
-        Line::from(vec![Span::styled(
+    ];
+    if app.is_picker_loading_message_visible() {
+        lines.push(Line::from(vec![Span::styled(
             MSG_LOADING_FILE_HISTORY,
             Style::default().fg(theme.ui.toc_primary_inactive),
-        )]),
-    ];
+        )]));
+    }
 
     while lines.len() < inner_height.saturating_sub(2) {
         lines.push(Line::from(""));

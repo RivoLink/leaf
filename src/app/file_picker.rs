@@ -6,6 +6,10 @@ use std::{
 };
 use syntect::{highlighting::ThemeSet, parsing::SyntaxSet};
 
+const PICKER_POPUP_DELAY: Duration = Duration::from_millis(50);
+const PICKER_LOADING_MESSAGE_DELAY: Duration = Duration::from_millis(75);
+const MIN_PICKER_LOADING_MESSAGE_DURATION: Duration = Duration::from_millis(100);
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct FilePickerEntry {
     label: String,
@@ -107,19 +111,137 @@ pub(crate) struct PickerIndexResult {
     pub(crate) truncated: Option<PickerIndexTruncation>,
 }
 
+#[derive(Clone, Copy)]
+enum PickerLoadPhase {
+    Delayed,
+    PopupVisible,
+    LoadingMessageVisible { since: Instant },
+}
+
+pub(crate) struct PickerLoadTiming {
+    started_at: Instant,
+    phase: PickerLoadPhase,
+}
+
+impl PickerLoadTiming {
+    pub(crate) fn new(started_at: Instant) -> Self {
+        Self {
+            started_at,
+            phase: PickerLoadPhase::Delayed,
+        }
+    }
+
+    fn is_popup_visible(&self) -> bool {
+        !matches!(self.phase, PickerLoadPhase::Delayed)
+    }
+
+    fn is_loading_message_visible(&self) -> bool {
+        matches!(self.phase, PickerLoadPhase::LoadingMessageVisible { .. })
+    }
+
+    fn update_visibility(&mut self, completed_at: Option<Instant>, now: Instant) -> bool {
+        let elapsed_at = completed_at.unwrap_or(now);
+        let elapsed = elapsed_at
+            .checked_duration_since(self.started_at)
+            .unwrap_or_default();
+        let next_phase = match self.phase {
+            PickerLoadPhase::Delayed if elapsed >= PICKER_LOADING_MESSAGE_DELAY => {
+                PickerLoadPhase::LoadingMessageVisible { since: now }
+            }
+            PickerLoadPhase::Delayed if elapsed >= PICKER_POPUP_DELAY => {
+                PickerLoadPhase::PopupVisible
+            }
+            PickerLoadPhase::PopupVisible if elapsed >= PICKER_LOADING_MESSAGE_DELAY => {
+                PickerLoadPhase::LoadingMessageVisible { since: now }
+            }
+            _ => return false,
+        };
+        self.phase = next_phase;
+        true
+    }
+
+    fn should_defer_result(&self, completed_at: Instant, now: Instant) -> bool {
+        let completed_after_delay = completed_at
+            .checked_duration_since(self.started_at)
+            .unwrap_or_default()
+            >= PICKER_LOADING_MESSAGE_DELAY;
+        if !completed_after_delay {
+            return false;
+        }
+
+        let PickerLoadPhase::LoadingMessageVisible { since } = self.phase else {
+            return false;
+        };
+
+        since
+            .checked_add(MIN_PICKER_LOADING_MESSAGE_DURATION)
+            .is_some_and(|deadline| now < deadline)
+    }
+
+    fn next_poll_timeout(
+        &self,
+        has_pending_result: bool,
+        now: Instant,
+        max_interval: Duration,
+    ) -> Duration {
+        let deadline = match (self.phase, has_pending_result) {
+            (PickerLoadPhase::LoadingMessageVisible { since }, true) => {
+                since.checked_add(MIN_PICKER_LOADING_MESSAGE_DURATION)
+            }
+            (PickerLoadPhase::LoadingMessageVisible { .. }, false) => None,
+            (PickerLoadPhase::PopupVisible, _) => {
+                self.started_at.checked_add(PICKER_LOADING_MESSAGE_DELAY)
+            }
+            (PickerLoadPhase::Delayed, _) => self.started_at.checked_add(PICKER_POPUP_DELAY),
+        };
+
+        deadline
+            .map(|deadline| deadline.saturating_duration_since(now).min(max_interval))
+            .unwrap_or(max_interval)
+    }
+
+    #[cfg(test)]
+    fn age_by(&mut self, duration: Duration) {
+        self.started_at = rewind_instant(self.started_at, duration);
+        self.phase = match self.phase {
+            PickerLoadPhase::LoadingMessageVisible { since } => {
+                PickerLoadPhase::LoadingMessageVisible {
+                    since: rewind_instant(since, duration),
+                }
+            }
+            _ if duration >= PICKER_LOADING_MESSAGE_DELAY => {
+                PickerLoadPhase::LoadingMessageVisible {
+                    since: self
+                        .started_at
+                        .checked_add(PICKER_LOADING_MESSAGE_DELAY)
+                        .unwrap_or(self.started_at),
+                }
+            }
+            PickerLoadPhase::PopupVisible => PickerLoadPhase::PopupVisible,
+            _ if duration >= PICKER_POPUP_DELAY => PickerLoadPhase::PopupVisible,
+            phase => phase,
+        };
+    }
+}
+
+#[cfg(test)]
+fn rewind_instant(instant: Instant, duration: Duration) -> Instant {
+    instant.checked_sub(duration).unwrap_or(instant)
+}
+
 pub(crate) enum PickerLoadState {
     Idle,
     Loading {
         mode: FilePickerMode,
         dir: PathBuf,
-        started_at: Instant,
-        receiver: Receiver<std::io::Result<PickerIndexResult>>,
-        pending_result: Option<std::io::Result<PickerIndexResult>>,
+        timing: PickerLoadTiming,
+        receiver: Receiver<(Instant, std::io::Result<PickerIndexResult>)>,
+        pending_result: Option<(Instant, std::io::Result<PickerIndexResult>)>,
     },
     LoadingHistory {
-        started_at: Instant,
-        receiver: Receiver<Vec<super::history::HistoryEntry>>,
-        pending_result: Option<Vec<super::history::HistoryEntry>>,
+        timing: PickerLoadTiming,
+        receiver: Receiver<(Instant, Vec<super::history::HistoryEntry>)>,
+        pending_result: Option<(Instant, Vec<super::history::HistoryEntry>)>,
     },
     Failed {
         mode: FilePickerMode,
@@ -129,10 +251,6 @@ pub(crate) enum PickerLoadState {
 }
 
 impl App {
-    pub(super) fn min_picker_loading_duration() -> Duration {
-        Duration::from_millis(500)
-    }
-
     fn selected_file_picker_entry(&self) -> Option<&FilePickerEntry> {
         let idx = *self.file_picker.filtered.get(self.file_picker.index)?;
         self.file_picker.entries.get(idx)
@@ -172,6 +290,40 @@ impl App {
             self.picker_load_state,
             PickerLoadState::Loading { .. } | PickerLoadState::LoadingHistory { .. }
         )
+    }
+
+    pub(crate) fn is_picker_loading_message_visible(&self) -> bool {
+        match &self.picker_load_state {
+            PickerLoadState::Loading { timing, .. }
+            | PickerLoadState::LoadingHistory { timing, .. } => timing.is_loading_message_visible(),
+            PickerLoadState::Idle | PickerLoadState::Failed { .. } => false,
+        }
+    }
+
+    pub(crate) fn is_picker_loading_popup_visible(&self) -> bool {
+        match &self.picker_load_state {
+            PickerLoadState::Loading { timing, .. }
+            | PickerLoadState::LoadingHistory { timing, .. } => timing.is_popup_visible(),
+            PickerLoadState::Idle | PickerLoadState::Failed { .. } => false,
+        }
+    }
+
+    pub(crate) fn picker_loading_poll_timeout(&self, max_interval: Duration) -> Option<Duration> {
+        let (timing, has_pending_result) = match &self.picker_load_state {
+            PickerLoadState::Loading {
+                timing,
+                pending_result,
+                ..
+            } => (timing, pending_result.is_some()),
+            PickerLoadState::LoadingHistory {
+                timing,
+                pending_result,
+                ..
+            } => (timing, pending_result.is_some()),
+            PickerLoadState::Idle | PickerLoadState::Failed { .. } => return None,
+        };
+
+        Some(timing.next_poll_timeout(has_pending_result, Instant::now(), max_interval))
     }
 
     pub(crate) fn is_history_picker_loading(&self) -> bool {
@@ -227,13 +379,13 @@ impl App {
             PickerLoadState::Loading {
                 mode,
                 dir,
-                started_at,
+                mut timing,
                 receiver,
                 mut pending_result,
             } => {
                 if pending_result.is_none() {
                     pending_result = match receiver.try_recv() {
-                        Ok(result) => {
+                        Ok((completed_at, result)) => {
                             crate::runtime::debug_log(
                                 self.debug_input,
                                 &format!(
@@ -241,100 +393,119 @@ impl App {
                                     dir.display()
                                 ),
                             );
-                            Some(result)
+                            Some((completed_at, result))
                         }
                         Err(TryRecvError::Empty) => None,
-                        Err(TryRecvError::Disconnected) => Some(Err(std::io::Error::other(
-                            "Picker loading worker disconnected",
-                        ))),
+                        Err(TryRecvError::Disconnected) => Some((
+                            Instant::now(),
+                            Err(std::io::Error::other("Picker loading worker disconnected")),
+                        )),
                     };
                 }
 
-                if started_at.elapsed() < Self::min_picker_loading_duration() {
-                    self.picker_load_state = PickerLoadState::Loading {
-                        mode,
-                        dir,
-                        started_at,
-                        receiver,
-                        pending_result,
-                    };
-                    return false;
-                }
-
+                let now = Instant::now();
+                let loading_ui_changed = timing.update_visibility(
+                    pending_result
+                        .as_ref()
+                        .map(|(completed_at, _)| *completed_at),
+                    now,
+                );
                 match pending_result {
-                    Some(Ok(result)) => {
-                        crate::runtime::debug_log(
-                            self.debug_input,
-                            &format!(
-                                "picker_loading install mode={mode:?} dir={} entries={}",
-                                dir.display(),
-                                result.entries.len()
-                            ),
-                        );
-                        self.install_loaded_file_picker(dir, mode, result)
-                    }
-                    Some(Err(err)) => {
-                        crate::runtime::debug_log(
-                            self.debug_input,
-                            &format!(
-                                "picker_loading failed mode={mode:?} dir={} error={}",
-                                dir.display(),
-                                err
-                            ),
-                        );
-                        self.picker_load_state = PickerLoadState::Failed {
-                            mode,
-                            dir,
-                            message: err.to_string(),
-                        };
-                        true
+                    Some((completed_at, result)) => {
+                        if timing.should_defer_result(completed_at, now) {
+                            self.picker_load_state = PickerLoadState::Loading {
+                                mode,
+                                dir,
+                                timing,
+                                receiver,
+                                pending_result: Some((completed_at, result)),
+                            };
+                            return loading_ui_changed;
+                        }
+
+                        match result {
+                            Ok(result) => {
+                                crate::runtime::debug_log(
+                                    self.debug_input,
+                                    &format!(
+                                        "picker_loading install mode={mode:?} dir={} entries={}",
+                                        dir.display(),
+                                        result.entries.len()
+                                    ),
+                                );
+                                self.install_loaded_file_picker(dir, mode, result)
+                            }
+                            Err(err) => {
+                                crate::runtime::debug_log(
+                                    self.debug_input,
+                                    &format!(
+                                        "picker_loading failed mode={mode:?} dir={} error={}",
+                                        dir.display(),
+                                        err
+                                    ),
+                                );
+                                self.picker_load_state = PickerLoadState::Failed {
+                                    mode,
+                                    dir,
+                                    message: err.to_string(),
+                                };
+                                true
+                            }
+                        }
                     }
                     None => {
                         self.picker_load_state = PickerLoadState::Loading {
                             mode,
                             dir,
-                            started_at,
+                            timing,
                             receiver,
                             pending_result: None,
                         };
-                        false
+                        loading_ui_changed
                     }
                 }
             }
             PickerLoadState::LoadingHistory {
-                started_at,
+                mut timing,
                 receiver,
                 mut pending_result,
             } => {
                 if pending_result.is_none() {
                     pending_result = match receiver.try_recv() {
-                        Ok(entries) => Some(entries),
+                        Ok((completed_at, entries)) => Some((completed_at, entries)),
                         Err(TryRecvError::Empty) => None,
-                        Err(TryRecvError::Disconnected) => Some(Vec::new()),
+                        Err(TryRecvError::Disconnected) => Some((Instant::now(), Vec::new())),
                     };
                 }
 
-                if started_at.elapsed() < Self::min_picker_loading_duration() {
-                    self.picker_load_state = PickerLoadState::LoadingHistory {
-                        started_at,
-                        receiver,
-                        pending_result,
-                    };
-                    return false;
-                }
-
+                let now = Instant::now();
+                let loading_ui_changed = timing.update_visibility(
+                    pending_result
+                        .as_ref()
+                        .map(|(completed_at, _)| *completed_at),
+                    now,
+                );
                 match pending_result {
-                    Some(entries) => {
+                    Some((completed_at, entries)) => {
+                        if timing.should_defer_result(completed_at, now) {
+                            self.picker_load_state = PickerLoadState::LoadingHistory {
+                                timing,
+                                receiver,
+                                pending_result: Some((completed_at, entries)),
+                            };
+                            return loading_ui_changed;
+                        }
+
                         self.install_loaded_history_picker(entries);
                         true
                     }
                     None => {
                         self.picker_load_state = PickerLoadState::LoadingHistory {
-                            started_at,
+                            timing,
                             receiver,
                             pending_result: None,
                         };
-                        false
+                        loading_ui_changed
                     }
                 }
             }
@@ -351,22 +522,40 @@ impl App {
 
     #[cfg(test)]
     pub(crate) fn age_picker_loading_by(&mut self, duration: Duration) {
-        if let PickerLoadState::Loading {
-            mode,
-            dir,
-            started_at,
-            receiver,
-            pending_result,
-        } = std::mem::replace(&mut self.picker_load_state, PickerLoadState::Idle)
-        {
-            let adjusted = started_at.checked_sub(duration).unwrap_or(started_at);
-            self.picker_load_state = PickerLoadState::Loading {
+        match std::mem::replace(&mut self.picker_load_state, PickerLoadState::Idle) {
+            PickerLoadState::Loading {
                 mode,
                 dir,
-                started_at: adjusted,
+                mut timing,
                 receiver,
                 pending_result,
-            };
+            } => {
+                timing.age_by(duration);
+                self.picker_load_state = PickerLoadState::Loading {
+                    mode,
+                    dir,
+                    timing,
+                    receiver,
+                    pending_result: pending_result.map(|(completed_at, result)| {
+                        (rewind_instant(completed_at, duration), result)
+                    }),
+                };
+            }
+            PickerLoadState::LoadingHistory {
+                mut timing,
+                receiver,
+                pending_result,
+            } => {
+                timing.age_by(duration);
+                self.picker_load_state = PickerLoadState::LoadingHistory {
+                    timing,
+                    receiver,
+                    pending_result: pending_result.map(|(completed_at, entries)| {
+                        (rewind_instant(completed_at, duration), entries)
+                    }),
+                };
+            }
+            state => self.picker_load_state = state,
         }
     }
 
@@ -531,5 +720,177 @@ impl App {
         } else {
             self.load_path(entry.path, ss, themes)
         }
+    }
+}
+
+#[cfg(test)]
+mod loading_timing_tests {
+    use super::*;
+
+    #[test]
+    fn history_result_waits_for_the_loading_message_minimum() {
+        let mut app = App::new_with_source(
+            Vec::new(),
+            Vec::new(),
+            crate::app::AppConfig {
+                filename: "picker".to_string(),
+                source: String::new(),
+                debug_input: false,
+                watch: false,
+                filepath: None,
+                last_file_state: None,
+            },
+        );
+        let started_at = Instant::now()
+            .checked_sub(Duration::from_millis(80))
+            .unwrap();
+        let completed_at = started_at
+            .checked_add(PICKER_LOADING_MESSAGE_DELAY + Duration::from_millis(1))
+            .unwrap();
+        let (sender, receiver) =
+            std::sync::mpsc::channel::<(Instant, Vec<crate::app::history::HistoryEntry>)>();
+        sender.send((completed_at, Vec::new())).unwrap();
+        app.picker_load_state = PickerLoadState::LoadingHistory {
+            timing: PickerLoadTiming::new(started_at),
+            receiver,
+            pending_result: None,
+        };
+
+        assert!(!app.is_picker_loading_popup_visible());
+        assert!(!app.is_picker_loading_message_visible());
+        assert!(app.poll_picker_loading());
+        assert!(app.is_history_picker_loading());
+        assert!(app.is_picker_loading_popup_visible());
+        assert!(app.is_picker_loading_message_visible());
+        assert!(!app.is_history_picker_open());
+
+        app.age_picker_loading_by(MIN_PICKER_LOADING_MESSAGE_DURATION);
+        assert!(app.poll_picker_loading());
+        assert!(app.is_history_picker_open());
+        assert!(!app.is_history_picker_loading());
+    }
+
+    #[test]
+    fn popup_and_loading_message_appear_after_their_delays() {
+        let started_at = Instant::now();
+        let mut timing = PickerLoadTiming::new(started_at);
+        let before_popup = started_at
+            .checked_add(PICKER_POPUP_DELAY - Duration::from_millis(1))
+            .unwrap();
+        let popup_delay = started_at.checked_add(PICKER_POPUP_DELAY).unwrap();
+        let before_message = started_at
+            .checked_add(PICKER_LOADING_MESSAGE_DELAY - Duration::from_millis(1))
+            .unwrap();
+        let message_delay = started_at
+            .checked_add(PICKER_LOADING_MESSAGE_DELAY)
+            .unwrap();
+
+        assert!(!timing.update_visibility(None, before_popup));
+        assert!(!timing.is_popup_visible());
+        assert!(!timing.is_loading_message_visible());
+
+        assert!(timing.update_visibility(None, popup_delay));
+        assert!(timing.is_popup_visible());
+        assert!(!timing.is_loading_message_visible());
+
+        assert!(!timing.update_visibility(None, before_message));
+        assert!(!timing.is_loading_message_visible());
+        assert!(timing.update_visibility(None, message_delay));
+        assert!(timing.is_loading_message_visible());
+    }
+
+    #[test]
+    fn result_ready_before_popup_delay_skips_loading_popup_even_when_polled_late() {
+        let started_at = Instant::now();
+        let completed_at = started_at
+            .checked_add(PICKER_POPUP_DELAY - Duration::from_millis(1))
+            .unwrap();
+        let polled_at = started_at
+            .checked_add(PICKER_LOADING_MESSAGE_DELAY + Duration::from_millis(50))
+            .unwrap();
+        let mut timing = PickerLoadTiming::new(started_at);
+
+        assert!(!timing.update_visibility(Some(completed_at), polled_at));
+        assert!(!timing.is_popup_visible());
+        assert!(!timing.is_loading_message_visible());
+        assert!(!timing.should_defer_result(completed_at, polled_at));
+    }
+
+    #[test]
+    fn result_ready_before_loading_message_delay_is_not_delayed_when_polled_late() {
+        let started_at = Instant::now();
+        let completed_at = started_at
+            .checked_add(PICKER_LOADING_MESSAGE_DELAY - Duration::from_millis(1))
+            .unwrap();
+        let polled_at = started_at
+            .checked_add(PICKER_LOADING_MESSAGE_DELAY + Duration::from_millis(50))
+            .unwrap();
+        let mut timing = PickerLoadTiming::new(started_at);
+
+        assert!(timing.update_visibility(Some(completed_at), polled_at));
+        assert!(timing.is_popup_visible());
+        assert!(!timing.is_loading_message_visible());
+        assert!(!timing.should_defer_result(completed_at, polled_at));
+    }
+
+    #[test]
+    fn slow_result_waits_for_full_message_duration_from_when_it_appears() {
+        let started_at = Instant::now();
+        let completed_at = started_at
+            .checked_add(PICKER_LOADING_MESSAGE_DELAY + Duration::from_millis(1))
+            .unwrap();
+        let message_visible_at = started_at
+            .checked_add(PICKER_LOADING_MESSAGE_DELAY + Duration::from_millis(50))
+            .unwrap();
+        let before_deadline = message_visible_at
+            .checked_add(MIN_PICKER_LOADING_MESSAGE_DURATION)
+            .unwrap()
+            .checked_sub(Duration::from_millis(1))
+            .unwrap();
+        let deadline = message_visible_at
+            .checked_add(MIN_PICKER_LOADING_MESSAGE_DURATION)
+            .unwrap();
+        let mut timing = PickerLoadTiming::new(started_at);
+
+        assert!(timing.update_visibility(None, message_visible_at));
+        assert!(timing.is_popup_visible());
+        assert!(timing.is_loading_message_visible());
+        assert!(timing.should_defer_result(completed_at, message_visible_at));
+        assert!(timing.should_defer_result(completed_at, before_deadline));
+        assert!(!timing.should_defer_result(completed_at, deadline));
+    }
+
+    #[test]
+    fn loading_poll_timeout_follows_popup_and_message_deadlines() {
+        let started_at = Instant::now();
+        let mut timing = PickerLoadTiming::new(started_at);
+        let popup_delay = started_at.checked_add(PICKER_POPUP_DELAY).unwrap();
+        let message_delay = started_at
+            .checked_add(PICKER_LOADING_MESSAGE_DELAY)
+            .unwrap();
+        let max_interval = Duration::from_millis(50);
+
+        assert_eq!(
+            timing.next_poll_timeout(false, started_at, max_interval),
+            PICKER_POPUP_DELAY
+        );
+        timing.update_visibility(None, popup_delay);
+        assert_eq!(
+            timing.next_poll_timeout(false, popup_delay, max_interval),
+            PICKER_LOADING_MESSAGE_DELAY - PICKER_POPUP_DELAY
+        );
+        timing.update_visibility(None, message_delay);
+        assert_eq!(
+            timing.next_poll_timeout(false, message_delay, max_interval),
+            max_interval
+        );
+
+        let message_deadline = message_delay
+            .checked_add(MIN_PICKER_LOADING_MESSAGE_DURATION)
+            .unwrap();
+        assert_eq!(
+            timing.next_poll_timeout(true, message_deadline, max_interval),
+            Duration::ZERO
+        );
     }
 }

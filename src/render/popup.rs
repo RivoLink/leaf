@@ -414,10 +414,16 @@ pub(super) fn highlighted_picker_label(
     match_positions: &[usize],
     bg: Color,
     selected: bool,
+    is_active_file: bool,
 ) -> Vec<Span<'static>> {
     let theme = app_theme();
+    let default_fg = if is_active_file {
+        theme.ui.toc_primary_active
+    } else {
+        theme.ui.toc_primary_inactive
+    };
     let default_style = Style::default()
-        .fg(theme.ui.toc_primary_inactive)
+        .fg(default_fg)
         .bg(bg)
         .add_modifier(if selected {
             Modifier::BOLD
@@ -425,7 +431,11 @@ pub(super) fn highlighted_picker_label(
             Modifier::empty()
         });
     let matched_style = Style::default()
-        .fg(theme.ui.toc_accent)
+        .fg(if is_active_file {
+            default_fg
+        } else {
+            theme.ui.toc_accent
+        })
         .bg(bg)
         .add_modifier(if selected {
             Modifier::BOLD

@@ -45,6 +45,10 @@ impl FilePickerEntry {
         &self.label
     }
 
+    pub(crate) fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+
     pub(super) fn label_lower(&self) -> &str {
         &self.label_lower
     }

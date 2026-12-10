@@ -85,6 +85,28 @@ pub(crate) fn set_link_marker(marker: &str) {
     });
 }
 
+/// Sets this thread's link marker until the guard drops, unwinding included.
+pub(crate) fn scoped_link_marker(marker: &str) -> LinkMarkerGuard {
+    let previous = LINK_MARKER.with(|c| c.replace(marker.to_string()));
+    LinkMarkerGuard {
+        previous,
+        _same_thread: std::marker::PhantomData,
+    }
+}
+
+pub(crate) struct LinkMarkerGuard {
+    previous: String,
+    // The marker is thread-local, so the guard must drop where it was made.
+    _same_thread: std::marker::PhantomData<*const ()>,
+}
+
+impl Drop for LinkMarkerGuard {
+    fn drop(&mut self) {
+        let previous = std::mem::take(&mut self.previous);
+        LINK_MARKER.with(|c| c.replace(previous));
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum LastBlock {
     Other,
@@ -96,14 +118,6 @@ pub(crate) fn hash_str(text: &str) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     text.hash(&mut hasher);
     hasher.finish()
-}
-
-pub(crate) fn read_file_state(path: &PathBuf) -> Option<crate::app::FileState> {
-    let metadata = std::fs::metadata(path).ok()?;
-    Some(crate::app::FileState {
-        modified: metadata.modified().ok()?,
-        len: metadata.len(),
-    })
 }
 
 pub(crate) fn hash_file_contents(path: &PathBuf) -> io::Result<u64> {
@@ -469,6 +483,35 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
     keep_soft_breaks: bool,
     bullet_symbols: &[String],
 ) -> ParseResult {
+    parse_markdown_ext(
+        src,
+        ss,
+        theme,
+        render_width,
+        theme_colors,
+        file_mode,
+        code_line_numbers,
+        keep_soft_breaks,
+        bullet_symbols,
+        true,
+    )
+}
+
+/// [`parse_markdown_with_width_and_bullets`], optionally without smart
+/// punctuation (curly quotes, apostrophes, ellipses and dashes).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn parse_markdown_ext(
+    src: &str,
+    ss: &syntect::parsing::SyntaxSet,
+    theme: &syntect::highlighting::Theme,
+    render_width: usize,
+    theme_colors: &MarkdownTheme,
+    file_mode: bool,
+    code_line_numbers: bool,
+    keep_soft_breaks: bool,
+    bullet_symbols: &[String],
+    smart_punctuation: bool,
+) -> ParseResult {
     let original_src = src;
     let (src, fm_pairs) = frontmatter::extract_frontmatter(src);
     let fm_byte_count = original_src.len() - src.len();
@@ -481,7 +524,7 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
     if let Some(ref pairs) = fm_pairs {
         let vertical = frontmatter::is_vertical(pairs);
         let tb = TableBuf::from_key_value_pairs(pairs, vertical);
-        tb.render(render_width, &mut lines, &mut Vec::new());
+        tb.render(render_width, theme_colors, &mut lines, &mut Vec::new());
         state.mark_all_new(lines.len());
     }
     let mut toc: Vec<TocEntry> = Vec::new();
@@ -508,10 +551,11 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
 
     let normalized = normalize_code_fences(src);
     let line_starts = compute_line_starts(&normalized);
-    let parser_options = Options::all()
+    let mut parser_options = Options::all()
         - Options::ENABLE_GFM
         - Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
         - Options::ENABLE_PLUSES_DELIMITED_METADATA_BLOCKS;
+    parser_options.set(Options::ENABLE_SMART_PUNCTUATION, smart_punctuation);
     for (mut ev, range) in Parser::new_ext(&normalized, parser_options).into_offset_iter() {
         state.truncate(lines.len());
         let mut before = lines.len();
@@ -581,6 +625,7 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                 &ev,
                 &mut lines,
                 render_width,
+                theme_colors,
                 &mut link_urls,
                 &mut link_spans,
             )

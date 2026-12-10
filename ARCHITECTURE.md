@@ -1,10 +1,11 @@
 # Architecture
 
-`leaf` is a single Rust binary with an interactive terminal UI and a non-interactive Markdown renderer (`--inline`). `src/main.rs` wires together input handling, application state, parsing, rendering, and terminal lifecycle.
+`leaf` is a Rust binary with an interactive terminal UI and a non-interactive Markdown renderer (`--inline`), built on a library crate that also exposes the Markdown renderer to other programs. `src/cli_main.rs` wires together input handling, application state, parsing, rendering, and terminal lifecycle.
 
 ## Component map
 
-- `src/main.rs`: composition root. Parses CLI options, loads configuration and theme assets, resolves input and mode, creates `App`, and starts the terminal runtime.
+- `src/lib.rs`: library root. Declares the modules, with everything the binary alone needs behind the default `cli` feature, and holds the public rendering API (`render`, `Theme`, `ThemePreset`). `src/bin/leaf.rs` only calls `leaf::run_cli`.
+- `src/cli_main.rs`: composition root. Parses CLI options, loads configuration and theme assets, resolves input and mode, creates `App`, and starts the terminal runtime.
 - `src/cli.rs`: CLI argument parsing and help/version text, including diff, picker, history, config, completion, update, and inline commands.
 - `src/config.rs` and `src/picker_width.rs`: config-file paths and parsing, defaults, validation, and width specifications. The config directory also owns custom themes and `history.toml`.
 - `src/app/`: interactive state and operations.
@@ -22,16 +23,16 @@
 - `src/runtime/`: Crossterm event loop, timers, resize handling, keyboard routing, diff/code-selection key handling, and mouse interactions.
 - `src/theme/`: built-in presets, custom-theme deserialization and resolution, UI/Markdown/diff colors, and the selected Syntect syntax theme.
 - Supporting modules: `editor.rs` launches configured editors; `clipboard.rs` opens links and copies text; `completions.rs` installs shell completions; `inline.rs` serializes rendered lines; `terminal.rs` manages terminal state; `update.rs` downloads and verifies releases.
-- `src/tests/`: in-binary unit and regression tests, organized by subsystem. Shared helpers live in `src/tests/common/`; diff fixtures live in `tests/fixtures/diff/`.
+- `src/tests/`: in-crate unit and regression tests, organized by subsystem. Shared helpers live in `src/tests/common/`; diff fixtures live in `tests/fixtures/diff/`.
 
 ## Startup and input flow
 
-1. `main.rs` parses arguments and handles one-shot actions such as help, version, config operations, history edit/remove/list, shell completion, and update before opening the TUI. The history picker remains an interactive action.
+1. `cli_main.rs` parses arguments and handles one-shot actions such as help, version, config operations, history edit/remove/list, shell completion, and update before opening the TUI. The history picker remains an interactive action.
 2. It loads `config.toml` and resolves settings. Theme selection follows `--theme` > `LEAF_THEME` > the config value > the default.
 3. Input comes from a file, stdin, a directory, or a fuzzy query. With an interactive terminal and no file, Leaf opens the fuzzy picker by default; `--picker` opens the browser picker. `--last` uses file history.
 4. Diff mode is forced by `--diff`, inferred from a `.diff`/`.patch` extension, or detected from a Git diff marker on the first nonblank line among the first 16 lines. `--diff` can run `git diff` for the working tree, index, or a revision, with an optional path filter.
 5. Markdown documents are parsed into styled terminal lines. Non-Markdown source files with a recognized syntax are wrapped as fenced code blocks. In diff mode, the diff parser and render builders create the diff view.
-6. `--inline` writes parsed lines to stdout and exits without entering the TUI. Otherwise, `main.rs` configures `App`, queues any initial picker, enters a `TerminalSession`, draws the first frame, and starts `runtime::run`.
+6. `--inline` writes parsed lines to stdout and exits without entering the TUI. Otherwise, `cli_main.rs` configures `App`, queues any initial picker, enters a `TerminalSession`, draws the first frame, and starts `runtime::run`.
 
 ## Application state and rendering
 
@@ -67,4 +68,4 @@ The Markdown parser returns a `ParseResult` containing styled `ratatui::Line` va
 
 ## Tests
 
-Tests are declared from `src/tests/mod.rs` under `#[cfg(test)]` in `src/main.rs`. They cover app state, CLI/config behavior, Markdown parsing, diff parsing/rendering, pickers, themes, terminal output, and updates.
+Tests are declared from `src/tests/mod.rs` under `#[cfg(all(test, feature = "cli"))]` in `src/lib.rs`. They cover app state, CLI/config behavior, Markdown parsing, diff parsing/rendering, pickers, themes, terminal output, and updates. `tests/library.rs` exercises the public library API.

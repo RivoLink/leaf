@@ -10,29 +10,14 @@ use std::{
 };
 use syntect::{highlighting::ThemeSet, parsing::SyntaxSet};
 
-mod app;
-mod cli;
-mod clipboard;
-mod completions;
-mod config;
-mod diff;
-mod editor;
-mod inline;
-mod markdown;
-mod picker_width;
-mod render;
-mod runtime;
-mod terminal;
-#[cfg(test)]
-mod tests;
-mod theme;
-mod update;
-
-use app::{mode::detect_mode, App, AppConfig, AppMode};
-use cli::{parse_cli, print_usage, print_version, CliOptions};
-use markdown::{
-    hash_str, parse_markdown_with_width_and_bullets, read_file_state, DEFAULT_RENDER_WIDTH,
+use crate::{
+    app, cli, completions, config, diff, editor, inline, markdown, picker_width, render, runtime,
+    terminal, theme, update,
 };
+
+use app::{mode::detect_mode, read_file_state, App, AppConfig, AppMode};
+use cli::{parse_cli, print_usage, print_version, CliOptions};
+use markdown::{hash_str, parse_markdown_with_width_and_bullets, DEFAULT_RENDER_WIDTH};
 use runtime::run;
 use terminal::{finish_with_restore, TerminalSession};
 use theme::{
@@ -67,8 +52,8 @@ pub(crate) use resolve_tab_title_length_n as test_resolve_tab_title_length_n;
 pub(crate) use runtime::should_handle_key;
 #[cfg(test)]
 pub(crate) use theme::{
-    parse_theme_color, parse_theme_preset, theme_preset_label, CustomThemeConfig, ThemePreset,
-    ThemeSelection, THEME_PRESETS,
+    parse_theme_color, parse_theme_preset, theme_preset_label, CustomThemeConfig, ThemeSelection,
+    THEME_PRESETS,
 };
 #[cfg(test)]
 pub(crate) use update::{
@@ -97,12 +82,12 @@ fn read_stdin_bytes_limited<R: Read>(reader: &mut R, max_bytes: usize) -> Result
 }
 
 #[cfg(test)]
-fn read_stdin_limited<R: Read>(reader: &mut R, max_bytes: usize) -> Result<String> {
+pub(crate) fn read_stdin_limited<R: Read>(reader: &mut R, max_bytes: usize) -> Result<String> {
     let buf = read_stdin_bytes_limited(reader, max_bytes)?;
     String::from_utf8(buf).context("stdin is not valid UTF-8")
 }
 
-fn run_git_diff_subprocess(spec: &app::DiffSpec) -> Result<String> {
+pub(crate) fn run_git_diff_subprocess(spec: &app::DiffSpec) -> Result<String> {
     let mut cmd = std::process::Command::new("git");
     cmd.args(["-c", "core.quotePath=false", "diff"]).args([
         "--no-color",
@@ -143,7 +128,7 @@ fn run_git_diff_subprocess(spec: &app::DiffSpec) -> Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-fn apply_diff_positional(spec: &mut app::DiffSpec, spec_explicit: bool, arg: String) {
+pub(crate) fn apply_diff_positional(spec: &mut app::DiffSpec, spec_explicit: bool, arg: String) {
     match &spec.source {
         app::DiffSource::Ref(from)
             if spec_explicit && !std::path::Path::new(&arg).exists() && is_git_revision(&arg) =>
@@ -154,7 +139,7 @@ fn apply_diff_positional(spec: &mut app::DiffSpec, spec_explicit: bool, arg: Str
     }
 }
 
-fn is_git_revision(arg: &str) -> bool {
+pub(crate) fn is_git_revision(arg: &str) -> bool {
     if arg.starts_with('-') {
         return false;
     }
@@ -196,7 +181,7 @@ fn env_bool(name: &str) -> Option<bool> {
     }
 }
 
-fn resolve_main_line_numbers(config_value: Option<bool>) -> bool {
+pub(crate) fn resolve_main_line_numbers(config_value: Option<bool>) -> bool {
     env_bool("LEAF_MAIN_LINE_NUMBERS")
         .or(config_value)
         .unwrap_or(false)
@@ -287,7 +272,7 @@ fn append_config_warning(warning: &mut Option<String>, next: Option<String>) {
     }
 }
 
-fn main() -> Result<()> {
+pub fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let mut options = parse_cli(&args)?;
 

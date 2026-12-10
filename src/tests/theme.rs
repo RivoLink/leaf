@@ -2,8 +2,9 @@ use super::{test_assets, test_md_theme, write_theme_test_state};
 use crate::app::{App, AppConfig};
 use crate::markdown::parse_markdown;
 use crate::theme::{
-    current_syntect_theme, current_theme_preset, current_theme_selection, resolve_theme_selection,
-    set_theme_preset, set_theme_selection, theme_preset_index, validate_theme_syntax,
+    app_theme, current_syntect_theme, current_theme_preset, current_theme_selection,
+    resolve_theme_selection, set_theme_preset, set_theme_selection, theme_preset_index,
+    validate_theme_syntax,
 };
 use crate::*;
 use ratatui::style::Color;

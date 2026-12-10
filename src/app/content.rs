@@ -1,7 +1,6 @@
 use super::App;
 use crate::markdown::{
-    hash_file_contents, hash_str, parse_markdown_with_width_and_bullets, read_file_state,
-    ParseResult,
+    hash_file_contents, hash_str, parse_markdown_with_width_and_bullets, ParseResult,
 };
 use std::{
     path::PathBuf,
@@ -15,6 +14,14 @@ use crate::theme::{app_theme, current_syntect_theme};
 pub(crate) struct FileState {
     pub(crate) modified: SystemTime,
     pub(crate) len: u64,
+}
+
+pub(crate) fn read_file_state(path: &PathBuf) -> Option<FileState> {
+    let metadata = std::fs::metadata(path).ok()?;
+    Some(FileState {
+        modified: metadata.modified().ok()?,
+        len: metadata.len(),
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

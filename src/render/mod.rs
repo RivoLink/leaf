@@ -93,11 +93,11 @@ pub(crate) fn ui(f: &mut Frame, app: &mut App) {
 
     if app.is_help_open() {
         popup::render_help_popup(f, app);
-    } else if app.is_history_picker_loading() {
+    } else if app.is_history_picker_loading() && app.is_picker_loading_popup_visible() {
         popup_picker::render_history_loading_popup(f, app);
     } else if app.is_history_picker_open() {
         popup_picker::render_history_popup(f, app);
-    } else if app.is_picker_loading() || app.is_picker_load_failed() {
+    } else if app.is_picker_loading_popup_visible() || app.is_picker_load_failed() {
         popup_picker::render_picker_loading_popup(f, app);
     } else if app.is_file_picker_open() {
         popup_picker::render_file_popup(f, app);

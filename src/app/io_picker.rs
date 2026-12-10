@@ -1,5 +1,6 @@
 use super::file_picker::{
     FilePickerEntry, FilePickerMode, PickerIndexResult, PickerIndexTruncation, PickerLoadState,
+    PickerLoadTiming,
 };
 use super::App;
 use std::{fs, path::PathBuf, sync::mpsc, thread, time::Instant};
@@ -275,12 +276,13 @@ impl App {
             }
             PendingPicker::History => {
                 let (tx, rx) = mpsc::channel();
+                let started_at = Instant::now();
                 thread::spawn(move || {
                     let entries = super::history::load_history();
-                    let _ = tx.send(entries);
+                    let _ = tx.send((Instant::now(), entries));
                 });
                 self.picker_load_state = PickerLoadState::LoadingHistory {
-                    started_at: Instant::now(),
+                    timing: PickerLoadTiming::new(started_at),
                     receiver: rx,
                     pending_result: None,
                 };
@@ -296,6 +298,7 @@ impl App {
             self.debug_input,
             &format!("picker_loading spawn mode={mode:?} dir={}", dir.display()),
         );
+        let started_at = Instant::now();
         thread::spawn(move || {
             let result = match mode {
                 FilePickerMode::Browser => Self::build_file_picker_entries(&worker_dir, &extras)
@@ -307,13 +310,13 @@ impl App {
                     Self::build_fuzzy_file_picker_entries(&worker_dir, &extras)
                 }
             };
-            let _ = tx.send(result);
+            let _ = tx.send((Instant::now(), result));
         });
 
         self.picker_load_state = PickerLoadState::Loading {
             mode,
             dir,
-            started_at: Instant::now(),
+            timing: PickerLoadTiming::new(started_at),
             receiver: rx,
             pending_result: None,
         };

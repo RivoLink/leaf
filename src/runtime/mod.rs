@@ -81,6 +81,7 @@ pub(crate) fn prepare_initial_picker_state(
     if app.has_pending_picker() && !app.is_picker_loading() {
         let _ = app.start_pending_picker_loading();
     }
+    let _ = app.poll_picker_loading();
     debug_log(
         app.debug_input_enabled(),
         &format!(
@@ -160,11 +161,7 @@ pub(crate) fn run(
             } else {
                 None
             },
-            if app.is_picker_loading() {
-                Some(PICKER_LOAD_POLL_INTERVAL)
-            } else {
-                None
-            },
+            app.picker_loading_poll_timeout(PICKER_LOAD_POLL_INTERVAL),
             flash_timeout,
             editor_flash_timeout,
             watch_flash_timeout,

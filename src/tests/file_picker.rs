@@ -115,8 +115,9 @@ fn queued_fuzzy_picker_transitions_from_pending_to_loading_to_open() {
     app.age_picker_loading_by(std::time::Duration::from_secs(1));
     let mut opened = false;
     for _ in 0..50 {
-        if app.poll_picker_loading() {
-            opened = app.is_file_picker_open();
+        app.poll_picker_loading();
+        if app.is_file_picker_open() {
+            opened = true;
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(10));

@@ -561,6 +561,14 @@ fn handle_shared_keys(
             app.scroll_page_up();
             Ok(SharedOutcome::Handled)
         }
+        KeyCode::Char('f') if key.modifiers == KeyModifiers::NONE => {
+            app.scroll_page_down();
+            Ok(SharedOutcome::Handled)
+        }
+        KeyCode::Char('b') if key.modifiers == KeyModifiers::NONE => {
+            app.scroll_page_up();
+            Ok(SharedOutcome::Handled)
+        }
         KeyCode::Char('g') if key.modifiers.contains(KeyModifiers::CONTROL) => {
             app.begin_goto_line();
             Ok(SharedOutcome::Handled)

@@ -641,10 +641,10 @@ fn ctrl_o_opens_like_ctrl_click_and_keeps_selection() {
         ("https://a.test", Some(DOC_PATH), Some("https://a.test")),
         ("mailto:x@y.test", Some(DOC_PATH), Some("mailto:x@y.test")),
         ("docs/a.pdf", Some(DOC_PATH), Some("docs/a.pdf")),
-        ("#x", Some(DOC_PATH), Some(DOC_PATH)),
+        ("#x", Some(DOC_PATH), None),
         ("#x", None, None),
     ] {
-        let source = format!("[First](https://first.test) [Selected]({destination})");
+        let source = format!("[First](https://first.test) [Selected]({destination})\n\n# X");
         let mut app = app_with_path(&source, 117, filepath);
         draw(&mut app, 120, 7);
         app.enter_link_select_mode();
@@ -667,6 +667,15 @@ fn ctrl_o_opens_like_ctrl_click_and_keeps_selection() {
         assert!(copied.borrow().is_empty());
         let expected: Vec<_> = expected.into_iter().collect();
         assert_eq!(*opened.borrow(), expected, "{destination} {filepath:?}");
+        if destination.starts_with('#') {
+            // An anchor jumps to its heading in-app, so the view moves.
+            assert_ne!(
+                draw(&mut app, 120, 7),
+                selected,
+                "{destination} {filepath:?}"
+            );
+            continue;
+        }
         assert_eq!(app.selected_link(), Some(LinkId(1)));
         assert!(app.link_flash().is_none());
         let after = draw(&mut app, 120, 7);
@@ -677,7 +686,7 @@ fn ctrl_o_opens_like_ctrl_click_and_keeps_selection() {
 #[test]
 fn mouse_copy_exits_selection_and_ctrl_click_keeps_it() {
     let _guard = lock_theme_test_state();
-    let source = "[First](https://first.test) [Second](https://second.test) [Top](#top)";
+    let source = "[First](https://first.test) [Second](https://second.test) [Top](#top)\n\n# Top";
     for (label, modifiers, clicks, copy, open) in [
         (
             "Second",
@@ -700,7 +709,7 @@ fn mouse_copy_exits_selection_and_ctrl_click_keeps_it() {
             None,
             Some("https://second.test"),
         ),
-        ("Top", KeyModifiers::CONTROL, 1, None, Some(DOC_PATH)),
+        ("Top", KeyModifiers::CONTROL, 1, None, None),
     ] {
         let mut app = app_for(source, 117);
         let idle = draw(&mut app, 120, 7);
@@ -730,6 +739,11 @@ fn mouse_copy_exits_selection_and_ctrl_click_keeps_it() {
         assert_eq!(*copied.borrow(), copy, "{label} {modifiers:?}");
         assert_eq!(*opened.borrow(), open, "{label} {modifiers:?}");
         let after = draw(&mut app, 120, 7);
+        if label == "Top" {
+            // An anchor jumps to its heading in-app, so the view moves.
+            assert_ne!(after, idle, "{label} {modifiers:?}");
+            continue;
+        }
         if copy.is_empty() {
             assert_eq!(app.selected_link(), Some(LinkId(0)));
             assert!(app.link_flash().is_none());

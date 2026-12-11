@@ -229,6 +229,9 @@ fn render_help_document(f: &mut Frame, _app: &App) {
         Line::from(vec![
             Span::styled("?          ", key_style),
             Span::styled("help popup", text_style),
+            Span::raw("       "),
+            Span::styled("alt+←/→     ", key_style),
+            Span::styled("back/fwd", text_style),
         ]),
         Line::from(""),
         popup_footer_line(&["esc close", "? close"], theme.ui.toc_bg),

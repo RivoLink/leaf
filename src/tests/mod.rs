@@ -30,6 +30,7 @@ mod file_fuzzy;
 mod file_picker;
 mod history_picker;
 mod inline;
+mod link_follow;
 mod link_mapping;
 mod markdown_blocks;
 mod markdown_callouts;

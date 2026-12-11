@@ -1,6 +1,8 @@
 use super::{App, LinkFlash};
-use crate::markdown::{LinkId, LinkSpan};
+use crate::markdown::{toc::heading_slugs, LinkId, LinkSpan};
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use syntect::{highlighting::ThemeSet, parsing::SyntaxSet};
 
 pub(super) fn link_spans_to_map(link_spans: Vec<LinkSpan>) -> HashMap<usize, Vec<LinkSpan>> {
     let mut map: HashMap<usize, Vec<LinkSpan>> = HashMap::new();
@@ -186,20 +188,105 @@ impl App {
         });
     }
 
-    pub(crate) fn open_link_with(&self, id: LinkId, open: impl FnOnce(&str)) {
-        match self.link_target(id) {
-            Some(LinkTarget::Url(url)) => open(url),
-            Some(LinkTarget::CurrentFile) => {
-                if let Some(path) = self.filepath() {
-                    open(&path.display().to_string());
+    pub(crate) fn open_link_with(&mut self, id: LinkId, open: impl FnOnce(&str)) {
+        let Some(destination) = self.link_url(id) else {
+            return;
+        };
+        let base_dir = match self.filepath.as_deref().and_then(Path::parent) {
+            Some(dir) => dir.to_path_buf(),
+            None => std::env::current_dir().unwrap_or_default(),
+        };
+        match classify_link(destination, &base_dir) {
+            LinkAction::External => open(destination),
+            LinkAction::Anchor(fragment) => match self.anchor_line(&fragment) {
+                Some(line) => {
+                    self.push_nav_entry();
+                    self.scroll_to(line);
                 }
-            }
-            None => {}
+                None => self.set_link_flash(LinkFlash::TargetNotFound),
+            },
+            LinkAction::Document { path, anchor } => self.pending_link_nav = Some((path, anchor)),
         }
+    }
+
+    pub(crate) fn anchor_line(&self, fragment: &str) -> Option<usize> {
+        let index = heading_slugs(&self.toc)
+            .iter()
+            .position(|slug| slug == fragment)?;
+        Some(self.toc[index].line)
+    }
+
+    pub(crate) fn apply_pending_link_nav(&mut self, ss: &SyntaxSet, themes: &ThemeSet) -> bool {
+        let Some((path, anchor)) = self.pending_link_nav.take() else {
+            return false;
+        };
+        let from = self.current_nav_entry();
+        if !self.load_path(path, ss, themes) {
+            self.set_link_flash(LinkFlash::TargetNotFound);
+            return true;
+        }
+        if let Some(entry) = from {
+            self.nav_back.push(entry);
+            self.nav_forward.clear();
+        }
+        if let Some(line) = anchor.and_then(|fragment| self.anchor_line(&fragment)) {
+            self.scroll_to(line);
+        }
+        true
+    }
+
+    #[cfg(test)]
+    pub(crate) fn pending_link_nav(&self) -> Option<&(PathBuf, Option<String>)> {
+        self.pending_link_nav.as_ref()
     }
 }
 
 enum LinkTarget<'a> {
     Url(&'a str),
     CurrentFile,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum LinkAction {
+    External,
+    Anchor(String),
+    Document {
+        path: PathBuf,
+        anchor: Option<String>,
+    },
+}
+
+pub(crate) fn classify_link(dest: &str, base_dir: &Path) -> LinkAction {
+    if let Some(fragment) = dest.strip_prefix('#') {
+        return LinkAction::Anchor(fragment.to_string());
+    }
+    if has_scheme(dest) {
+        return LinkAction::External;
+    }
+    let (path, anchor) = match dest.split_once('#') {
+        Some((path, fragment)) => (path, Some(fragment.to_string())),
+        None => (dest, None),
+    };
+    let is_markdown = Path::new(path)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(App::is_markdown_extension);
+    if is_markdown {
+        LinkAction::Document {
+            path: base_dir.join(path),
+            anchor,
+        }
+    } else {
+        LinkAction::External
+    }
+}
+
+fn has_scheme(dest: &str) -> bool {
+    let Some((scheme, _)) = dest.split_once(':') else {
+        return false;
+    };
+    let mut chars = scheme.chars();
+    scheme.len() >= 2
+        && chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'))
 }

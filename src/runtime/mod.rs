@@ -114,6 +114,9 @@ pub(crate) fn run(
             let _ = app.start_pending_picker_loading();
             needs_redraw = true;
         }
+        if app.apply_pending_link_nav(ss, themes) {
+            needs_redraw = true;
+        }
         if app.poll_picker_loading() {
             needs_redraw = true;
         }

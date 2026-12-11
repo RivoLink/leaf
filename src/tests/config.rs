@@ -504,6 +504,19 @@ fn invalid_list_bullet_symbols_warn_and_use_defaults() {
 }
 
 #[test]
+fn parse_fuzzy_match_path_true() {
+    let toml = r#"fuzzy-match-path = true"#;
+    let config: LeafConfig = toml::from_str(toml).unwrap();
+    assert_eq!(config.fuzzy_match_path, Some(true));
+}
+
+#[test]
+fn parse_fuzzy_match_path_missing_defaults_to_none() {
+    let config: LeafConfig = toml::from_str("").unwrap();
+    assert_eq!(config.fuzzy_match_path, None);
+}
+
+#[test]
 fn parse_scroll_with_enter_true() {
     let toml = r#"scroll-with-enter = true"#;
     let config: LeafConfig = toml::from_str(toml).unwrap();

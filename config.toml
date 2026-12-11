@@ -68,6 +68,12 @@ watch = false
 # Default: [] (Markdown only)
 # extras = ["txt", "csv", "rs", "java", "json", "yaml"]
 
+# Match file names and relative paths in the fuzzy picker
+# File name matches are ranked first, followed by path matches.
+# Path matches must be contiguous, e.g. "fiches" or "archive/no".
+# Default: false (match file names only)
+# fuzzy-match-path = false
+
 # Width of the file picker (fuzzy + file browser)
 # Accepted formats:
 #   "NN%":     percent of terminal width, converted to cells (ceil)

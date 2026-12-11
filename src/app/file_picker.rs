@@ -81,6 +81,7 @@ pub(crate) struct FilePickerState {
     pub(super) mode: FilePickerMode,
     pub(super) dir: PathBuf,
     pub(super) extras: Vec<String>,
+    pub(super) match_path: bool,
     pub(super) entries: Vec<FilePickerEntry>,
     pub(super) filtered: Vec<usize>,
     pub(super) match_positions: Vec<Vec<usize>>,

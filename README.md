@@ -285,6 +285,7 @@ watch = false                # auto-reload when opening a file
 width = 80                   # maximum content width (min: 20, default: terminal width)
 extras = ["txt", "rs"]       # extra file types shown in the picker
 file-picker-width = "75%"    # width of the file picker (fuzzy + file browser)
+fuzzy-match-path = false     # fuzzy picker also matches the relative path
 toc-filelist-width = "25%"   # width of the TOC and file-list side panels
 main-line-numbers = false    # show line numbers in the main document by default
 code-line-numbers = true     # show line numbers inside fenced code blocks

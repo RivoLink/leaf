@@ -110,17 +110,49 @@ pub(super) fn is_match_boundary(candidate: &str, char_pos: usize) -> bool {
         .is_some_and(|ch| matches!(ch, '-' | '_' | '.' | ' '))
 }
 
-pub(super) fn fuzzy_match(entry: &FilePickerEntry, query: &str) -> Option<(usize, Vec<usize>)> {
+pub(super) fn fuzzy_match(
+    entry: &FilePickerEntry,
+    query: &str,
+    match_path: bool,
+) -> Option<(usize, Vec<usize>)> {
     if query.is_empty() {
         return Some((0, Vec::new()));
     }
 
-    let (score, positions) = fuzzy_component_match(entry.file_name_lower(), query)?;
-    Some((
-        score,
-        positions
-            .into_iter()
-            .map(|position| entry.file_name_offset() + position)
-            .collect(),
-    ))
+    if let Some((score, positions)) = fuzzy_component_match(entry.file_name_lower(), query) {
+        return Some((
+            score,
+            positions
+                .into_iter()
+                .map(|position| entry.file_name_offset() + position)
+                .collect(),
+        ));
+    }
+
+    if !match_path {
+        return None;
+    }
+    path_substring_match(entry.label_lower(), query)
+}
+
+const PATH_MATCH_PENALTY: usize = 1_000_000;
+
+pub(super) fn path_substring_match(label: &str, query: &str) -> Option<(usize, Vec<usize>)> {
+    let query = query.replace('/', std::path::MAIN_SEPARATOR_STR);
+    let start = label.find(&query)?;
+    let start_chars = label[..start].chars().count();
+    let query_len = query.chars().count();
+    let len_diff = label.chars().count().saturating_sub(query_len);
+    let boundary_bonus = usize::from(
+        start_chars == 0
+            || label[..start].ends_with(std::path::MAIN_SEPARATOR)
+            || is_match_boundary(label, start_chars),
+    )
+    .saturating_mul(40);
+    let score = PATH_MATCH_PENALTY
+        .saturating_add(start_chars.saturating_mul(10))
+        .saturating_add(len_diff)
+        .saturating_sub(boundary_bonus);
+    let positions = (start_chars..start_chars + query_len).collect();
+    Some((score, positions))
 }

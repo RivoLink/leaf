@@ -724,6 +724,7 @@ fn main() -> Result<()> {
     app.set_fuzzy_match_path(user_config.fuzzy_match_path.unwrap_or(false));
     app.set_file_mode(file_mode);
     app.set_editor_config(Some(resolved_editor));
+    app.set_picker_ignored_dirs(user_config.picker_ignored_dirs);
     app.set_line_numbers_visible(main_line_numbers);
     app.set_code_line_numbers(code_line_numbers);
     app.set_keep_soft_breaks(keep_soft_breaks_pref);

@@ -1,3 +1,4 @@
+use super::unique_temp_dir;
 use crate::app::{App, AppConfig};
 use std::{
     fs,
@@ -237,6 +238,90 @@ fn fuzzy_file_picker_page_moves_jump_and_clamp_at_edges() {
         app.move_file_picker_page_up();
         assert_eq!(app.file_picker_index(), expected);
     }
+
+    let _ = fs::remove_dir_all(root);
+}
+
+fn write_ignored_dirs_tree(root: &std::path::Path) {
+    let _ = fs::remove_dir_all(root);
+    fs::create_dir_all(root.join("node_modules/pkg")).unwrap();
+    fs::create_dir_all(root.join("build")).unwrap();
+    fs::create_dir_all(root.join("generated")).unwrap();
+    fs::write(root.join("node_modules/pkg/README.md"), "# Pkg\n").unwrap();
+    fs::write(root.join("build/notes.md"), "# Build notes\n").unwrap();
+    fs::write(root.join("generated/out.md"), "# Out\n").unwrap();
+    fs::write(root.join("readme.md"), "# Readme\n").unwrap();
+}
+
+fn entry_labels(app: &App) -> Vec<&str> {
+    app.file_picker_entries()
+        .iter()
+        .map(|entry| entry.label())
+        .collect()
+}
+
+#[test]
+fn fuzzy_file_picker_ignored_dirs_replace_built_in_list() {
+    let root = unique_temp_dir("leaf-picker-ignored-dirs-fuzzy");
+    write_ignored_dirs_tree(&root);
+
+    let mut app = new_file_picker_app();
+    app.set_picker_ignored_dirs(Some(vec!["generated".to_string()]));
+    assert!(app.open_fuzzy_file_picker(root.clone()));
+
+    let labels = entry_labels(&app);
+    assert!(labels.contains(&"build/notes.md"));
+    assert!(labels.contains(&"node_modules/pkg/README.md"));
+    assert!(labels.contains(&"readme.md"));
+    assert!(!labels.contains(&"generated/out.md"));
+
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn fuzzy_file_picker_empty_ignored_dirs_skip_nothing() {
+    let root = unique_temp_dir("leaf-picker-ignored-dirs-empty");
+    write_ignored_dirs_tree(&root);
+
+    let mut app = new_file_picker_app();
+    app.set_picker_ignored_dirs(Some(Vec::new()));
+    assert!(app.open_fuzzy_file_picker(root.clone()));
+
+    assert_eq!(app.file_picker_entries().len(), 4);
+
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn file_picker_shows_every_directory_without_ignored_dirs() {
+    let root = unique_temp_dir("leaf-picker-ignored-dirs-browser-default");
+    write_ignored_dirs_tree(&root);
+
+    let mut app = new_file_picker_app();
+    assert!(app.open_file_picker(root.clone()));
+
+    let labels = entry_labels(&app);
+    assert!(labels.contains(&"node_modules/"));
+    assert!(labels.contains(&"build/"));
+    assert!(labels.contains(&"generated/"));
+
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn file_picker_skips_configured_ignored_dirs() {
+    let root = unique_temp_dir("leaf-picker-ignored-dirs-browser");
+    write_ignored_dirs_tree(&root);
+
+    let mut app = new_file_picker_app();
+    app.set_picker_ignored_dirs(Some(vec!["node_modules".to_string(), "build".to_string()]));
+    assert!(app.open_file_picker(root.clone()));
+
+    let labels = entry_labels(&app);
+    assert!(!labels.contains(&"node_modules/"));
+    assert!(!labels.contains(&"build/"));
+    assert!(labels.contains(&"generated/"));
+    assert!(labels.contains(&"readme.md"));
 
     let _ = fs::remove_dir_all(root);
 }

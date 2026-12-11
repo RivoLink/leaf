@@ -68,6 +68,12 @@ watch = false
 # Default: [] (Markdown only)
 # extras = ["txt", "csv", "rs", "java", "json", "yaml"]
 
+# Directories to skip in the fuzzy picker and file browser
+# Setting this replaces the built-in list and applies to both pickers.
+# Built-in list: .git, node_modules, target, .venv, venv, vendor, var, dist, build, .next, .cache
+# Default: built-in list for the fuzzy picker, none for the browser (use [] to skip no directories)
+# picker-ignored-dirs = [".git", ".venv", "node_modules", "vendor"]
+
 # Match file names and relative paths in the fuzzy picker
 # File name matches are ranked first, followed by path matches.
 # Path matches must be contiguous, e.g. "fiches" or "archive/no".

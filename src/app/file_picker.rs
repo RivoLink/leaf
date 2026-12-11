@@ -88,6 +88,7 @@ pub(crate) struct FilePickerState {
     pub(super) index: usize,
     pub(super) query: String,
     pub(super) truncation: Option<PickerIndexTruncation>,
+    pub(super) ignored_dirs: Option<Vec<String>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -566,17 +567,20 @@ impl App {
 
     fn open_file_picker_with_mode(&mut self, dir: PathBuf, mode: FilePickerMode) -> bool {
         let result = match mode {
-            FilePickerMode::Browser => {
-                Self::build_file_picker_entries(&dir, &self.file_picker.extras).map(|entries| {
-                    PickerIndexResult {
-                        entries,
-                        truncated: None,
-                    }
-                })
-            }
-            FilePickerMode::Fuzzy => {
-                Self::build_fuzzy_file_picker_entries(&dir, &self.file_picker.extras)
-            }
+            FilePickerMode::Browser => Self::build_file_picker_entries(
+                &dir,
+                &self.file_picker.extras,
+                self.file_picker.ignored_dirs.as_deref(),
+            )
+            .map(|entries| PickerIndexResult {
+                entries,
+                truncated: None,
+            }),
+            FilePickerMode::Fuzzy => Self::build_fuzzy_file_picker_entries(
+                &dir,
+                &self.file_picker.extras,
+                self.file_picker.ignored_dirs.as_deref(),
+            ),
         };
 
         self.file_picker.query.clear();

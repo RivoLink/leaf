@@ -390,6 +390,7 @@ impl App {
                 index: 0,
                 query: String::new(),
                 truncation: None,
+                ignored_dirs: None,
             },
             history_picker: HistoryPickerState::default(),
             pending_picker: PendingPicker::None,
@@ -481,6 +482,10 @@ impl App {
 
     pub(crate) fn set_file_mode(&mut self, file_mode: bool) {
         self.file_mode = file_mode;
+    }
+
+    pub(crate) fn set_picker_ignored_dirs(&mut self, dirs: Option<Vec<String>>) {
+        self.file_picker.ignored_dirs = dirs;
     }
 
     pub(crate) fn set_line_numbers_visible(&mut self, value: bool) {

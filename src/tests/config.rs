@@ -623,3 +623,19 @@ fn parse_keep_soft_breaks_missing_defaults_to_none() {
     let config: LeafConfig = toml::from_str(toml).unwrap();
     assert_eq!(config.keep_soft_breaks, None);
 }
+
+#[test]
+fn parse_picker_ignored_dirs_list() {
+    let toml = r#"picker-ignored-dirs = ["node_modules", "build"]"#;
+    let config: LeafConfig = toml::from_str(toml).unwrap();
+    assert_eq!(
+        config.picker_ignored_dirs,
+        Some(vec!["node_modules".to_string(), "build".to_string()])
+    );
+}
+
+#[test]
+fn parse_picker_ignored_dirs_missing_defaults_to_none() {
+    let config: LeafConfig = toml::from_str("").unwrap();
+    assert_eq!(config.picker_ignored_dirs, None);
+}

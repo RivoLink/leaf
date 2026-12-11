@@ -49,6 +49,7 @@ impl App {
     pub(super) fn build_file_picker_entries(
         dir: &std::path::Path,
         extras: &[String],
+        ignored_dirs: Option<&[String]>,
     ) -> std::io::Result<Vec<FilePickerEntry>> {
         let mut entries = Vec::new();
 
@@ -68,6 +69,9 @@ impl App {
             let name = entry.file_name().to_string_lossy().to_string();
 
             if file_type.is_dir() {
+                if super::fuzzy::is_ignored_browser_dir_name(&name, ignored_dirs) {
+                    continue;
+                }
                 dirs.push(FilePickerEntry::new(format!("{name}/"), path));
             } else if file_type.is_file() && Self::is_accepted_path(&path, extras) {
                 files.push(FilePickerEntry::new(name, path));
@@ -84,6 +88,7 @@ impl App {
     pub(super) fn build_fuzzy_file_picker_entries(
         dir: &std::path::Path,
         extras: &[String],
+        ignored_dirs: Option<&[String]>,
     ) -> std::io::Result<PickerIndexResult> {
         let mut entries = Vec::new();
         let mut stack = vec![dir.to_path_buf()];
@@ -135,6 +140,7 @@ impl App {
                     let name = entry.file_name();
                     if super::fuzzy::is_ignored_fuzzy_picker_dir_name(
                         name.to_string_lossy().as_ref(),
+                        ignored_dirs,
                     ) {
                         continue;
                     }
@@ -294,6 +300,7 @@ impl App {
 
         let worker_dir = dir.clone();
         let extras = self.file_picker.extras.clone();
+        let ignored_dirs = self.file_picker.ignored_dirs.clone();
         let (tx, rx) = mpsc::channel();
         crate::runtime::debug_log(
             self.debug_input,
@@ -302,14 +309,18 @@ impl App {
         let started_at = Instant::now();
         thread::spawn(move || {
             let result = match mode {
-                FilePickerMode::Browser => Self::build_file_picker_entries(&worker_dir, &extras)
-                    .map(|entries| PickerIndexResult {
-                        entries,
-                        truncated: None,
-                    }),
-                FilePickerMode::Fuzzy => {
-                    Self::build_fuzzy_file_picker_entries(&worker_dir, &extras)
+                FilePickerMode::Browser => {
+                    Self::build_file_picker_entries(&worker_dir, &extras, ignored_dirs.as_deref())
+                        .map(|entries| PickerIndexResult {
+                            entries,
+                            truncated: None,
+                        })
                 }
+                FilePickerMode::Fuzzy => Self::build_fuzzy_file_picker_entries(
+                    &worker_dir,
+                    &extras,
+                    ignored_dirs.as_deref(),
+                ),
             };
             let _ = tx.send((Instant::now(), result));
         });

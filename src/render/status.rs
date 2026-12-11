@@ -281,6 +281,7 @@ fn link_flash_section(app: &App) -> Option<Vec<Span<'static>>> {
         LinkFlash::Copied => (" Copied to clipboard ", theme.ui.status_success_fg),
         LinkFlash::CopyFailed => (clipboard_hint(), theme.ui.status_error_fg),
         LinkFlash::NoneVisible => (" No link in view ", theme.ui.status_error_fg),
+        LinkFlash::TargetNotFound => (" Link target not found ", theme.ui.status_error_fg),
     };
     Some(vec![Span::styled(text, Style::default().fg(fg).bg(bar_bg))])
 }

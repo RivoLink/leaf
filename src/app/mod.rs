@@ -47,7 +47,7 @@ pub(crate) use file_picker::{FilePickerMode, FilePickerState, PickerIndexTruncat
 use file_picker::{PendingPicker, PickerLoadState};
 
 mod navigation;
-use navigation::NumkeyCycleState;
+use navigation::{NavEntry, NumkeyCycleState};
 
 mod content;
 pub(crate) use content::{FileChange, FileState};
@@ -85,6 +85,8 @@ mod popups;
 pub(crate) use popups::{EditorPickerState, PathKind};
 
 mod links;
+#[cfg(test)]
+pub(crate) use links::{classify_link, LinkAction};
 
 mod code_blocks;
 
@@ -198,6 +200,9 @@ pub(crate) struct App {
     pub(super) file_picker: FilePickerState,
     pub(super) history_picker: HistoryPickerState,
     pub(super) pending_picker: PendingPicker,
+    nav_back: Vec<NavEntry>,
+    nav_forward: Vec<NavEntry>,
+    pending_link_nav: Option<(PathBuf, Option<String>)>,
     pub(super) picker_load_state: PickerLoadState,
     pub(super) file_history_length: Option<i32>,
     pub(super) history_flash: Option<(HistoryFlash, std::time::Instant)>,
@@ -394,6 +399,9 @@ impl App {
             },
             history_picker: HistoryPickerState::default(),
             pending_picker: PendingPicker::None,
+            nav_back: Vec::new(),
+            nav_forward: Vec::new(),
+            pending_link_nav: None,
             picker_load_state: PickerLoadState::Idle,
             file_history_length: None,
             history_flash: None,

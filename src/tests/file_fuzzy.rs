@@ -175,6 +175,119 @@ fn fuzzy_file_picker_does_not_match_directory_segments() {
     let _ = fs::remove_dir_all(root);
 }
 
+fn new_picker_app() -> App {
+    App::new_with_source(
+        Vec::new(),
+        Vec::new(),
+        AppConfig {
+            filename: "picker".to_string(),
+            source: String::new(),
+            debug_input: false,
+            watch: false,
+            filepath: None,
+            last_file_state: None,
+        },
+    )
+}
+
+fn filtered_labels(app: &App) -> Vec<&str> {
+    app.file_picker_filtered_indices()
+        .iter()
+        .map(|idx| app.file_picker_entries()[*idx].label())
+        .collect()
+}
+
+fn write_fiches_tree(root: &std::path::Path) {
+    let _ = fs::remove_dir_all(root);
+    fs::create_dir_all(root.join("docs/fiches")).unwrap();
+    fs::create_dir_all(root.join("docs/misc")).unwrap();
+    fs::write(root.join("docs/fiches/prix.md"), "# Prix\n").unwrap();
+    fs::write(root.join("docs/fiches/notes.md"), "# Notes\n").unwrap();
+    fs::write(root.join("docs/misc/fiche-design.md"), "# Design\n").unwrap();
+}
+
+#[test]
+fn fuzzy_file_picker_ignores_directory_names_by_default() {
+    let root = unique_temp_dir("leaf-fuzzy-picker-path-off");
+    write_fiches_tree(&root);
+
+    let mut app = new_picker_app();
+    assert!(app.open_fuzzy_file_picker(root.clone()));
+    for ch in "fiches".chars() {
+        app.push_file_picker_query(ch);
+    }
+
+    assert_eq!(filtered_labels(&app), vec!["docs/misc/fiche-design.md"]);
+
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn fuzzy_file_picker_matches_directory_names_when_enabled() {
+    let root = unique_temp_dir("leaf-fuzzy-picker-path-on");
+    write_fiches_tree(&root);
+
+    let mut app = new_picker_app();
+    app.set_fuzzy_match_path(true);
+    assert!(app.open_fuzzy_file_picker(root.clone()));
+    for ch in "fiches".chars() {
+        app.push_file_picker_query(ch);
+    }
+
+    assert_eq!(
+        filtered_labels(&app),
+        vec![
+            "docs/misc/fiche-design.md",
+            "docs/fiches/prix.md",
+            "docs/fiches/notes.md"
+        ]
+    );
+    assert_eq!(app.file_picker_match_positions(1), &[5, 6, 7, 8, 9, 10]);
+
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn fuzzy_file_picker_matches_query_spanning_directory_and_file_name() {
+    let root = unique_temp_dir("leaf-fuzzy-picker-path-slash");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join("archive")).unwrap();
+    fs::create_dir_all(root.join("fiches")).unwrap();
+    fs::write(root.join("archive/notes.md"), "# Old\n").unwrap();
+    fs::write(root.join("fiches/notes.md"), "# New\n").unwrap();
+
+    let mut app = new_picker_app();
+    app.set_fuzzy_match_path(true);
+    assert!(app.open_fuzzy_file_picker(root.clone()));
+    for ch in "archive/no".chars() {
+        app.push_file_picker_query(ch);
+    }
+
+    assert_eq!(filtered_labels(&app), vec!["archive/notes.md"]);
+
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn fuzzy_file_picker_path_match_skips_scattered_letters() {
+    let root = unique_temp_dir("leaf-fuzzy-picker-path-scattered");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(root.join(".notes/backup")).unwrap();
+    fs::write(root.join(".notes/backup/PLAN.md"), "# Plan\n").unwrap();
+    fs::write(root.join("claude.md"), "# Claude\n").unwrap();
+
+    let mut app = new_picker_app();
+    app.set_fuzzy_match_path(true);
+    assert!(app.open_fuzzy_file_picker(root.clone()));
+    for ch in "cla".chars() {
+        app.push_file_picker_query(ch);
+    }
+
+    assert_eq!(filtered_labels(&app), vec!["claude.md"]);
+
+    let _ = fs::remove_dir_all(root);
+}
+
 #[test]
 fn fuzzy_file_picker_tracks_match_positions_for_highlighting() {
     let unique = SystemTime::now()

@@ -383,6 +383,7 @@ impl App {
                 mode: FilePickerMode::Browser,
                 dir: PathBuf::from("."),
                 extras: Vec::new(),
+                match_path: false,
                 entries: Vec::new(),
                 filtered: Vec::new(),
                 match_positions: Vec::new(),
@@ -472,6 +473,10 @@ impl App {
 
     pub(crate) fn set_extras(&mut self, extras: Vec<String>) {
         self.file_picker.extras = extras;
+    }
+
+    pub(crate) fn set_fuzzy_match_path(&mut self, value: bool) {
+        self.file_picker.match_path = value;
     }
 
     pub(crate) fn set_file_mode(&mut self, file_mode: bool) {

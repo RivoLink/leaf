@@ -88,6 +88,8 @@ pub(crate) struct LeafConfig {
     pub(crate) keep_soft_breaks: Option<bool>,
     #[serde(rename = "scroll-with-enter")]
     pub(crate) scroll_with_enter: Option<bool>,
+    #[serde(rename = "fuzzy-match-path")]
+    pub(crate) fuzzy_match_path: Option<bool>,
     #[serde(
         rename = "page-scroll-size",
         deserialize_with = "deserialize_page_scroll_size"

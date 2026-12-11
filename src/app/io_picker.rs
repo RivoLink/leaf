@@ -186,6 +186,7 @@ impl App {
         }
 
         let query = self.file_picker.query.trim().to_lowercase();
+        let match_path = self.file_picker.match_path;
         if query.is_empty() {
             self.file_picker.filtered = (0..self.file_picker.entries.len()).collect();
             self.file_picker.match_positions = vec![Vec::new(); self.file_picker.filtered.len()];
@@ -202,7 +203,7 @@ impl App {
             .iter()
             .enumerate()
             .filter_map(|(idx, entry)| {
-                super::fuzzy::fuzzy_match(entry, &query).map(|(score, positions)| {
+                super::fuzzy::fuzzy_match(entry, &query, match_path).map(|(score, positions)| {
                     (
                         idx,
                         score,

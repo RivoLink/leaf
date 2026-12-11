@@ -14,8 +14,18 @@ const IGNORED_FUZZY_PICKER_DIRS: &[&str] = &[
     ".cache",
 ];
 
-pub(super) fn is_ignored_fuzzy_picker_dir_name(name: &str) -> bool {
-    IGNORED_FUZZY_PICKER_DIRS.contains(&name)
+pub(super) fn is_ignored_fuzzy_picker_dir_name(
+    name: &str,
+    ignored_dirs: Option<&[String]>,
+) -> bool {
+    match ignored_dirs {
+        Some(dirs) => dirs.iter().any(|dir| dir == name),
+        None => IGNORED_FUZZY_PICKER_DIRS.contains(&name),
+    }
+}
+
+pub(super) fn is_ignored_browser_dir_name(name: &str, ignored_dirs: Option<&[String]>) -> bool {
+    ignored_dirs.is_some_and(|dirs| dirs.iter().any(|dir| dir == name))
 }
 
 pub(super) fn fuzzy_directory_sort_key(

@@ -279,24 +279,25 @@ leaf --config
 This opens the configuration file in your editor. If the file does not exist yet, **leaf** creates it with documented defaults.
 
 ```toml
-theme = "ocean"              # arctic, forest, ocean, solarized-dark, or a custom theme file
-editor = "nano"              # any editor in PATH
-watch = false                # auto-reload when opening a file
-width = 80                   # maximum content width (min: 20, default: terminal width)
-extras = ["txt", "rs"]       # extra file types shown in the picker
-file-picker-width = "75%"    # width of the file picker (fuzzy + file browser)
-fuzzy-match-path = false     # fuzzy picker also matches the relative path
-toc-filelist-width = "25%"   # width of the TOC and file-list side panels
-main-line-numbers = false    # show line numbers in the main document by default
-code-line-numbers = true     # show line numbers inside fenced code blocks
-keep-soft-breaks = true      # keep source line breaks inside paragraphs
-tab-title-length = -1        # terminal tab title truncation (min: 20, -1: no truncation)
-file-history-length = 0      # recent file history length (0 disables, max: 50)
-hyper-link-prefix = "#"      # single character before link text ("" for none)
-scrollbar-thumb-symbol = "█" # visible grapheme with width 1 (default)
-list-bullet-symbols = ["•"]  # list symbols by depth; the last repeats deeper
-scroll-with-enter = false    # enable preview scrolling with Enter and Alt+Enter
-page-scroll-size = "20rows"  # scroll distance for u/d and PageUp/PageDown keys
+theme = "ocean"                     # arctic, forest, ocean, solarized-dark, or a custom file
+editor = "nano"                     # any editor in PATH
+watch = false                       # auto-reload when opening a file
+width = 80                          # maximum content width (min: 20, default: terminal width)
+extras = ["txt"]                    # extra file types shown in the picker
+picker-ignored-dirs = ["build"]     # skipped by both pickers, replaces the built-in list
+fuzzy-match-path = false            # fuzzy picker also matches the relative path
+file-picker-width = "75%"           # width of the file picker (fuzzy + file browser)
+toc-filelist-width = "25%"          # width of the TOC and file-list side panels
+main-line-numbers = false           # show line numbers in the main document by default
+code-line-numbers = true            # show line numbers inside fenced code blocks
+keep-soft-breaks = true             # keep source line breaks inside paragraphs
+tab-title-length = -1               # terminal tab title truncation (min: 20, -1: no truncation)
+file-history-length = 0             # recent file history length (0 disables, max: 50)
+hyper-link-prefix = "#"             # single character before link text ("" for none)
+scrollbar-thumb-symbol = "█"        # visible grapheme with width 1 (default)
+list-bullet-symbols = ["•"]         # list symbols by depth; the last repeats deeper
+scroll-with-enter = false           # enable preview scrolling with Enter and Alt+Enter
+page-scroll-size = "20rows"         # scroll distance for u/d and PageUp/PageDown keys
 ```
 
 To reset the configuration to defaults:

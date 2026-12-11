@@ -51,6 +51,8 @@ pub(crate) struct LeafConfig {
     pub(crate) watch: Option<bool>,
     pub(crate) width: Option<usize>,
     pub(crate) extras: Vec<String>,
+    #[serde(rename = "picker-ignored-dirs")]
+    pub(crate) picker_ignored_dirs: Option<Vec<String>>,
     #[serde(rename = "main-line-numbers")]
     pub(crate) main_line_numbers: Option<bool>,
     #[serde(rename = "code-line-numbers")]

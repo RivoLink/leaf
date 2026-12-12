@@ -1,4 +1,5 @@
 use super::{rendered_non_empty_lines, test_assets, test_md_theme};
+#[cfg(feature = "mermaid")]
 use crate::markdown::width::display_width;
 use crate::markdown::{parse_markdown, parse_markdown_with_width};
 use crate::*;
@@ -229,6 +230,7 @@ fn mermaid_block_renders_in_framed_block() {
     );
 }
 
+#[cfg(feature = "mermaid")]
 #[test]
 fn oversized_horizontal_mermaid_reflows_vertically() {
     let (ss, theme) = test_assets();
@@ -285,6 +287,7 @@ fn mermaid_header(src: &str, width: usize) -> String {
         .expect("expected mermaid block header")
 }
 
+#[cfg(feature = "mermaid")]
 fn oversized_flowchart() -> String {
     format!(
         "```mermaid\nflowchart TD\n  A[{}]\n```\n",
@@ -292,6 +295,7 @@ fn oversized_flowchart() -> String {
     )
 }
 
+#[cfg(feature = "mermaid")]
 #[test]
 fn oversized_mermaid_header_says_how_wide_it_needs_to_be() {
     let src = oversized_flowchart();
@@ -317,6 +321,7 @@ fn oversized_mermaid_header_says_how_wide_it_needs_to_be() {
     );
 }
 
+#[cfg(feature = "mermaid")]
 #[test]
 fn oversized_mermaid_header_drops_detail_to_fit() {
     let src = oversized_flowchart();
@@ -342,6 +347,7 @@ fn unsupported_mermaid_header_has_no_width_note() {
     );
 }
 
+#[cfg(feature = "mermaid")]
 #[test]
 fn oversized_class_diagram_uses_vertical_cards() {
     let (ss, theme) = test_assets();
@@ -414,6 +420,7 @@ fn mermaid_content_is_searchable() {
     );
 }
 
+#[cfg(feature = "mermaid")]
 #[test]
 fn mermaid_rendered_block_has_no_gutter() {
     let (ss, theme) = test_assets();
@@ -449,6 +456,34 @@ fn mermaid_fallback_has_numbered_gutter() {
         rendered.iter().any(|line| line.contains("│1│")),
         "fallback mermaid should have numbered gutter"
     );
+}
+
+#[test]
+fn mermaid_diagrams_are_drawn_with_the_mermaid_feature() {
+    let (ss, theme) = test_assets();
+    let (lines, _, _, _) = parse_markdown(
+        "```mermaid\ngraph TD\n  A --> B\n```\n",
+        &ss,
+        &theme,
+        &test_md_theme(),
+        false,
+        true,
+    )
+    .into();
+    let rendered = rendered_non_empty_lines(&lines);
+
+    let drawn = rendered.iter().any(|line| line.contains('▼'));
+    assert_eq!(
+        drawn,
+        cfg!(feature = "mermaid"),
+        "diagrams are drawn only with the mermaid feature: {rendered:?}"
+    );
+    if !drawn {
+        assert!(
+            rendered.iter().any(|line| line.contains("A --> B")),
+            "without the mermaid feature the source is shown: {rendered:?}"
+        );
+    }
 }
 
 #[test]

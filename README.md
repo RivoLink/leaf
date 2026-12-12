@@ -408,7 +408,7 @@ leaf --theme rose-pine README.md
 | `Ctrl+F` / `/` | Find | `Double-Click` (text) | Copy word |
 | `n` / `N` | Next / prev match | `Double-Click` (link) | Copy link |
 | `w` | Toggle watch mode | `Double-Click` (code) | Copy code block |
-| `r` | Force reload (watch mode) | `Shift+Drag` | Select text |
+| `r` | Reload file | `Shift+Drag` | Select text |
 | `t` | Toggle TOC sidebar | `Option+Drag` | Select text (iTerm2) |
 | `p` | Show file path | `Ctrl+Double-Click` | Copy line |
 | `q` | Quit | | |

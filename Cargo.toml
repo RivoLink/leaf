@@ -19,7 +19,7 @@ path = "src/main.rs"
 ratatui       = { version = "0.30", features = ["unstable-rendered-line-info"] }
 crossterm     = "0.29"
 pulldown-cmark = "0.13"
-syntect       = { version = "5.2", default-features = false, features = ["default-themes", "regex-onig"] }
+syntect       = { version = "5.2", default-features = false, features = ["default-themes"] }
 anyhow        = "1.0"
 unicode-width = "0.2"
 unicode-segmentation = "1"

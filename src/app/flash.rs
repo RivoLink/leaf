@@ -20,7 +20,7 @@ pub(crate) enum WatchFlash {
     Stdin,
     NoFile,
     FileNotFound,
-    NotActive,
+    Reloaded,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -694,10 +694,10 @@ fn reload_helper(app: &mut App, ss: &SyntaxSet, themes: &ThemeSet) {
     if app.filepath().is_none() {
         let flash = app.watch_flash_for_no_file();
         app.set_watch_flash(flash);
-    } else if !app.is_watch_enabled() {
-        app.set_watch_flash(WatchFlash::NotActive);
     } else if !app.request_reload(ss, themes) {
         app.set_watch_flash(WatchFlash::FileNotFound);
+    } else if !app.is_watch_enabled() {
+        app.set_watch_flash(WatchFlash::Reloaded);
     }
 }
 
@@ -819,5 +819,77 @@ mod tests {
         let key = KeyEvent::new(KeyCode::Char(' '), KeyModifiers::NONE);
         assert!(handle_document_keys(&mut app, &key));
         assert_eq!(app.scroll(), 20);
+    }
+
+    fn reload_test_app(prefix: &str, watch: bool) -> (App, std::path::PathBuf) {
+        let dir = crate::tests::unique_temp_dir(prefix);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("doc.md");
+        std::fs::write(&path, "before\n").unwrap();
+        let app = App::new(
+            vec![Line::from("before")],
+            Vec::new(),
+            "doc.md".to_string(),
+            false,
+            watch,
+            Some(path.clone()),
+            None,
+        );
+        (app, path)
+    }
+
+    fn status_text(app: &App) -> String {
+        crate::render::build_status_bar(app, 0)
+            .iter()
+            .map(|span| span.content.as_ref())
+            .collect()
+    }
+
+    #[test]
+    fn reload_key_reloads_when_watch_is_off() {
+        let _guard = crate::tests::lock_theme_test_state();
+        let (ss, _) = crate::tests::test_assets();
+        let (mut app, path) = reload_test_app("leaf-reload-no-watch", false);
+
+        std::fs::write(&path, "after\n").unwrap();
+        reload_helper(&mut app, &ss, crate::tests::test_theme_set());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+
+        let text = crate::line_plain_text(app.line(0).unwrap());
+        assert!(text.contains("after"), "{text:?}");
+        let status = status_text(&app);
+        assert!(status.contains("File reloaded"), "{status:?}");
+    }
+
+    #[test]
+    fn reload_key_shows_badge_not_text_flash_when_watch_is_on() {
+        let _guard = crate::tests::lock_theme_test_state();
+        let (ss, _) = crate::tests::test_assets();
+        let (mut app, path) = reload_test_app("leaf-reload-watch", true);
+
+        std::fs::write(&path, "after\n").unwrap();
+        reload_helper(&mut app, &ss, crate::tests::test_theme_set());
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+
+        let text = crate::line_plain_text(app.line(0).unwrap());
+        assert!(text.contains("after"), "{text:?}");
+        let status = status_text(&app);
+        assert!(status.contains("⟳ reloaded"), "{status:?}");
+        assert!(!status.contains("File reloaded"), "{status:?}");
+    }
+
+    #[test]
+    fn reload_key_reports_missing_file_when_watch_is_off() {
+        let _guard = crate::tests::lock_theme_test_state();
+        let (ss, _) = crate::tests::test_assets();
+        let (mut app, path) = reload_test_app("leaf-reload-missing", false);
+
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+        reload_helper(&mut app, &ss, crate::tests::test_theme_set());
+
+        assert!(matches!(
+            app.watch_flash(),
+            Some((WatchFlash::FileNotFound, _))
+        ));
     }
 }

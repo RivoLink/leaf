@@ -189,6 +189,7 @@ pub(super) fn inline_text_style(
     theme: &MarkdownTheme,
     blockquote_depth: usize,
     inline: InlineStyleState,
+    definition_title: bool,
 ) -> Style {
     let mut style = if inline.link_id.is_some() {
         let mut s = Style::default()
@@ -210,6 +211,9 @@ pub(super) fn inline_text_style(
         style = style.fg(theme.strong_text);
     }
     style = style.add_modifier(inline.modifiers());
+    if definition_title {
+        style = style.fg(theme.alert_note).add_modifier(Modifier::BOLD);
+    }
 
     style
 }

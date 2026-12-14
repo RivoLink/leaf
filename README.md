@@ -298,6 +298,7 @@ scrollbar-thumb-symbol = "█"        # visible grapheme with width 1 (default)
 list-bullet-symbols = ["•"]         # list symbols by depth; the last repeats deeper
 scroll-with-enter = false           # enable preview scrolling with Enter and Alt+Enter
 page-scroll-size = "20rows"         # scroll distance for u/d and PageUp/PageDown keys
+double-click = "copy-word"          # plain double-click action ("copy-word" or "quit")
 ```
 
 To reset the configuration to defaults:

@@ -144,6 +144,18 @@ pub(crate) fn handle_mouse_event_with(
                     return true;
                 }
 
+                // With `double-click = "quit"`, a plain double-click quits like `q`.
+                // Ctrl/Alt+double-click still copies the line.
+                if is_double_click
+                    && app.double_click_quits()
+                    && mouse.modifiers.is_empty()
+                    && !is_on_scrollbar(app.content_area, mouse.column, mouse.row)
+                {
+                    app.last_click = None;
+                    app.request_quit();
+                    return true;
+                }
+
                 let link_hit = app.link_at_position(mouse.column, mouse.row);
                 if app.debug_input_enabled() {
                     super::debug_log(

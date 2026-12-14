@@ -169,3 +169,11 @@ watch = false
 # Percentages above 100 are allowed. Invalid values use the default.
 # Default: "20rows"
 # page-scroll-size = "20rows"
+
+# What a plain double-click in the document does
+#   "copy-word": copy the word under the pointer
+#   "quit":      quit leaf, like q
+# Ctrl+double-click and Alt+double-click still copy the line.
+# Invalid values use the default.
+# Default: "copy-word"
+# double-click = "copy-word"

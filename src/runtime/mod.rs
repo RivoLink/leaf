@@ -245,6 +245,9 @@ pub(crate) fn run(
                     if mouse::handle_mouse_event(app, mouse) {
                         needs_redraw = true;
                     }
+                    if app.quit_requested() {
+                        break;
+                    }
                     if toc_dragged {
                         sync_render_width(terminal, app, ss, themes)?;
                     }

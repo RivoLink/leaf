@@ -249,6 +249,8 @@ pub(crate) struct App {
     soft_breaks_override: Option<bool>,
     pub(super) plain_text_file: bool,
     scroll_with_enter: bool,
+    double_click_quits: bool,
+    quit_requested: bool,
     page_scroll_size: crate::config::PageScrollSize,
     max_width: Option<usize>,
     tab_title_max_filename_len: Option<usize>,
@@ -451,6 +453,8 @@ impl App {
             soft_breaks_override: None,
             plain_text_file: false,
             scroll_with_enter: false,
+            double_click_quits: false,
+            quit_requested: false,
             page_scroll_size: crate::config::PageScrollSize::default(),
             max_width: None,
             tab_title_max_filename_len: None,
@@ -530,6 +534,10 @@ impl App {
 
     pub(crate) fn set_scroll_with_enter(&mut self, value: bool) {
         self.scroll_with_enter = value;
+    }
+
+    pub(crate) fn set_double_click_quits(&mut self, value: bool) {
+        self.double_click_quits = value;
     }
 
     pub(crate) fn set_page_scroll_size(&mut self, value: crate::config::PageScrollSize) {
@@ -694,6 +702,18 @@ impl App {
 
     pub(crate) fn scroll_with_enter(&self) -> bool {
         self.scroll_with_enter
+    }
+
+    pub(crate) fn double_click_quits(&self) -> bool {
+        self.double_click_quits
+    }
+
+    pub(crate) fn request_quit(&mut self) {
+        self.quit_requested = true;
+    }
+
+    pub(crate) fn quit_requested(&self) -> bool {
+        self.quit_requested
     }
 
     pub(crate) fn line_number_total(&self) -> usize {

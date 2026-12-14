@@ -1,4 +1,7 @@
-use crate::config::{parse_page_scroll_size, PageScrollSize, PageScrollSizeSetting};
+use crate::config::{
+    parse_page_scroll_size, DoubleClickAction, DoubleClickSetting, PageScrollSize,
+    PageScrollSizeSetting,
+};
 use crate::*;
 
 #[test]
@@ -596,6 +599,29 @@ fn page_scroll_size_config_defaults_and_handles_invalid_types() {
         invalid.resolved_page_scroll_size(),
         PageScrollSize::Rows(20)
     );
+}
+
+#[test]
+fn parse_double_click() {
+    let missing: LeafConfig = toml::from_str("").unwrap();
+    assert_eq!(missing.double_click, DoubleClickSetting::Unset);
+    assert_eq!(missing.resolved_double_click(), DoubleClickAction::CopyWord);
+
+    let quit: LeafConfig = toml::from_str(r#"double-click = "quit""#).unwrap();
+    assert_eq!(
+        quit.double_click,
+        DoubleClickSetting::Valid(DoubleClickAction::Quit)
+    );
+    assert_eq!(quit.resolved_double_click(), DoubleClickAction::Quit);
+
+    let copy: LeafConfig = toml::from_str(r#"double-click = "copy-word""#).unwrap();
+    assert_eq!(copy.resolved_double_click(), DoubleClickAction::CopyWord);
+
+    for value in [r#""close""#, "true", "1"] {
+        let invalid: LeafConfig = toml::from_str(&format!("double-click = {value}")).unwrap();
+        assert_eq!(invalid.double_click, DoubleClickSetting::Invalid, "{value}");
+        assert_eq!(invalid.resolved_double_click(), DoubleClickAction::CopyWord);
+    }
 }
 
 #[test]

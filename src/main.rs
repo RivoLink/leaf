@@ -724,6 +724,9 @@ fn main() -> Result<()> {
         app.set_history_error_receiver(history_err_rx);
     }
     app.set_page_scroll_size(user_config.resolved_page_scroll_size());
+    app.set_double_click_quits(
+        user_config.resolved_double_click() == config::DoubleClickAction::Quit,
+    );
     app.set_extras(user_config.extras);
     app.set_fuzzy_match_path(user_config.fuzzy_match_path.unwrap_or(false));
     app.set_file_mode(file_mode);

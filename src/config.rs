@@ -43,6 +43,21 @@ pub(crate) enum PageScrollSizeSetting {
     Invalid,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum DoubleClickAction {
+    #[default]
+    CopyWord,
+    Quit,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum DoubleClickSetting {
+    #[default]
+    Unset,
+    Valid(DoubleClickAction),
+    Invalid,
+}
+
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub(crate) struct LeafConfig {
@@ -97,6 +112,8 @@ pub(crate) struct LeafConfig {
         deserialize_with = "deserialize_page_scroll_size"
     )]
     pub(crate) page_scroll_size: PageScrollSizeSetting,
+    #[serde(rename = "double-click", deserialize_with = "deserialize_double_click")]
+    pub(crate) double_click: DoubleClickSetting,
     pub(crate) themes: BTreeMap<String, CustomThemeConfig>,
     #[serde(skip)]
     pub(crate) config_dir: Option<PathBuf>,
@@ -109,6 +126,13 @@ impl LeafConfig {
             PageScrollSizeSetting::Unset | PageScrollSizeSetting::Invalid => {
                 PageScrollSize::default()
             }
+        }
+    }
+
+    pub(crate) fn resolved_double_click(&self) -> DoubleClickAction {
+        match self.double_click {
+            DoubleClickSetting::Valid(action) => action,
+            DoubleClickSetting::Unset | DoubleClickSetting::Invalid => DoubleClickAction::default(),
         }
     }
 
@@ -188,6 +212,25 @@ where
     Ok(match value.as_str().and_then(parse_page_scroll_size) {
         Some(size) => PageScrollSizeSetting::Valid(size),
         None => PageScrollSizeSetting::Invalid,
+    })
+}
+
+pub(crate) fn parse_double_click(value: &str) -> Option<DoubleClickAction> {
+    match value.trim() {
+        "copy-word" => Some(DoubleClickAction::CopyWord),
+        "quit" => Some(DoubleClickAction::Quit),
+        _ => None,
+    }
+}
+
+fn deserialize_double_click<'de, D>(deserializer: D) -> Result<DoubleClickSetting, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value = toml::Value::deserialize(deserializer)?;
+    Ok(match value.as_str().and_then(parse_double_click) {
+        Some(action) => DoubleClickSetting::Valid(action),
+        None => DoubleClickSetting::Invalid,
     })
 }
 
@@ -286,6 +329,9 @@ pub(crate) fn load_config(overrides: &CliOverrides) -> (LeafConfig, Option<Strin
     let mut warnings: Vec<String> = Vec::new();
     if config.page_scroll_size == PageScrollSizeSetting::Invalid {
         warnings.push("page-scroll-size is invalid, using default (20rows)".to_string());
+    }
+    if config.double_click == DoubleClickSetting::Invalid {
+        warnings.push("double-click is invalid, using default (copy-word)".to_string());
     }
     if let Some(warning) = config.validate_scrollbar_thumb_symbol() {
         warnings.push(warning.to_string());

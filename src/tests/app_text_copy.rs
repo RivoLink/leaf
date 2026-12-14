@@ -163,6 +163,50 @@ fn double_click_outside_a_word_copies_nothing() {
 }
 
 #[test]
+fn double_click_quits_instead_of_copying_when_configured() {
+    let _guard = lock_theme_test_state();
+    let mut app = app_for("Hello world");
+    app.set_double_click_quits(true);
+    let buffer = draw(&mut app, WIDTH, HEIGHT);
+    let (copied, handled) = double_click(&mut app, text_cell(&buffer, "world"), KeyModifiers::NONE);
+    assert!(handled);
+    assert!(copied.is_empty());
+    assert!(app.quit_requested());
+}
+
+#[test]
+fn double_click_quit_keeps_ctrl_double_click_line_copy() {
+    let _guard = lock_theme_test_state();
+    let mut app = app_for("Hello world");
+    app.set_double_click_quits(true);
+    let buffer = draw(&mut app, WIDTH, HEIGHT);
+    let (copied, _) = double_click(&mut app, text_cell(&buffer, "world"), KeyModifiers::CONTROL);
+    assert_eq!(copied, ["Hello world"]);
+    assert!(!app.quit_requested());
+}
+
+#[test]
+fn double_click_does_not_quit_by_default() {
+    let _guard = lock_theme_test_state();
+    let mut app = app_for("Hello world");
+    let buffer = draw(&mut app, WIDTH, HEIGHT);
+    let (copied, _) = double_click(&mut app, text_cell(&buffer, "world"), KeyModifiers::NONE);
+    assert_eq!(copied, ["world"]);
+    assert!(!app.quit_requested());
+}
+
+#[test]
+fn single_click_does_not_quit() {
+    let _guard = lock_theme_test_state();
+    let mut app = app_for("Hello world");
+    app.set_double_click_quits(true);
+    let buffer = draw(&mut app, WIDTH, HEIGHT);
+    let position = text_cell(&buffer, "world");
+    clicks(&mut app, position, KeyModifiers::NONE, 1, true);
+    assert!(!app.quit_requested());
+}
+
+#[test]
 fn single_click_copies_nothing() {
     let _guard = lock_theme_test_state();
     let mut app = app_for("Hello world");

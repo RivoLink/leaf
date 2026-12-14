@@ -1,4 +1,6 @@
-use super::{App, TocScrollMode};
+use super::{App, LinkFlash, TocScrollMode};
+use std::path::PathBuf;
+use syntect::{highlighting::ThemeSet, parsing::SyntaxSet};
 
 pub(super) enum CycleDirection {
     Forward,
@@ -8,6 +10,11 @@ pub(super) enum CycleDirection {
 pub(super) struct NumkeyCycleState {
     pub(super) key: u8,
     pub(super) position: usize,
+}
+
+pub(crate) struct NavEntry {
+    pub(crate) path: PathBuf,
+    pub(crate) scroll: usize,
 }
 
 impl App {
@@ -159,6 +166,60 @@ impl App {
         self.dismiss_diff_tree_hint_if_visible();
         self.scroll = position.min(self.max_scroll());
         self.sync_diff_file_from_scroll();
+    }
+
+    pub(super) fn current_nav_entry(&self) -> Option<NavEntry> {
+        let path = self.filepath.clone()?;
+        Some(NavEntry {
+            path,
+            scroll: self.scroll,
+        })
+    }
+
+    pub(super) fn push_nav_entry(&mut self) {
+        if let Some(entry) = self.current_nav_entry() {
+            self.nav_back.push(entry);
+            self.nav_forward.clear();
+        }
+    }
+
+    pub(crate) fn nav_back(&mut self, ss: &SyntaxSet, themes: &ThemeSet) -> bool {
+        self.step_nav(false, ss, themes)
+    }
+
+    pub(crate) fn nav_forward(&mut self, ss: &SyntaxSet, themes: &ThemeSet) -> bool {
+        self.step_nav(true, ss, themes)
+    }
+
+    fn step_nav(&mut self, forward: bool, ss: &SyntaxSet, themes: &ThemeSet) -> bool {
+        let popped = if forward {
+            self.nav_forward.pop()
+        } else {
+            self.nav_back.pop()
+        };
+        let Some(entry) = popped else {
+            return false;
+        };
+        let current = self.current_nav_entry();
+        let same_file = self.filepath.as_ref() == Some(&entry.path);
+        if !same_file && !self.load_path(entry.path, ss, themes) {
+            self.set_link_flash(LinkFlash::TargetNotFound);
+            return true;
+        }
+        self.scroll_to(entry.scroll);
+        if let Some(current) = current {
+            if forward {
+                self.nav_back.push(current);
+            } else {
+                self.nav_forward.push(current);
+            }
+        }
+        true
+    }
+
+    #[cfg(test)]
+    pub(crate) fn nav_stacks(&self) -> (&[NavEntry], &[NavEntry]) {
+        (&self.nav_back, &self.nav_forward)
     }
 
     pub(crate) fn toggle_toc(&mut self) {

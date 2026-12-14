@@ -404,14 +404,14 @@ leaf --theme rose-pine README.md
 | `J/K` / `U/D` | Navigate TOC | `Ctrl+P` | Open fuzzy picker |
 | `y/Y` / `c/C` | Focus code block | `Ctrl+H` | Open file history picker |
 | `x/X` | Focus link | `Ctrl+E` | Open in editor |
-| `Ctrl+L` / `:` | Go to line | `Ctrl+Click` | Open link |
+| `Ctrl+L` / `:` | Go to line | `Ctrl+Click` | Follow link |
 | `Ctrl+F` / `/` | Find | `Double-Click` (text) | Copy word |
 | `n` / `N` | Next / prev match | `Double-Click` (link) | Copy link |
 | `w` | Toggle watch mode | `Double-Click` (code) | Copy code block |
 | `r` | Force reload (watch mode) | `Shift+Drag` | Select text |
 | `t` | Toggle TOC sidebar | `Option+Drag` | Select text (iTerm2) |
 | `p` | Show file path | `Ctrl+Double-Click` | Copy line |
-| `q` | Quit | | |
+| `q` | Quit | `Alt+←` / `Alt+→` | Back / forward |
 
 ## Features
 

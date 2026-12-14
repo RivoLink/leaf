@@ -566,3 +566,33 @@ fn focus_top_level_dismisses_hint_when_visible() {
     assert!(!app.is_toc_scroll_hint_visible());
     assert!(app.is_toc_scroll_hint_dismissed());
 }
+
+#[test]
+fn heading_slugs_follow_github_rules() {
+    let entries: Vec<TocEntry> = [
+        "Hello World",
+        "API: v2.0!",
+        "Tokyo 東京",
+        "snake_case-x",
+        "Setup",
+        "Setup",
+    ]
+    .iter()
+    .map(|title| TocEntry {
+        level: 2,
+        title: title.to_string(),
+        line: 0,
+    })
+    .collect();
+    assert_eq!(
+        crate::markdown::toc::heading_slugs(&entries),
+        [
+            "hello-world",
+            "api-v20",
+            "tokyo-東京",
+            "snake_case-x",
+            "setup",
+            "setup-1"
+        ]
+    );
+}

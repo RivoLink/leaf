@@ -497,6 +497,27 @@ fn handle_enter_key(app: &mut App, key: &KeyEvent) -> Option<SharedOutcome> {
     Some(SharedOutcome::Handled)
 }
 
+fn handle_history_keys(
+    app: &mut App,
+    key: &KeyEvent,
+    ss: &SyntaxSet,
+    themes: &ThemeSet,
+) -> Option<SharedOutcome> {
+    if key.modifiers != KeyModifiers::ALT {
+        return None;
+    }
+    match key.code {
+        KeyCode::Left => {
+            app.nav_back(ss, themes);
+        }
+        KeyCode::Right => {
+            app.nav_forward(ss, themes);
+        }
+        _ => return None,
+    }
+    Some(SharedOutcome::Handled)
+}
+
 fn handle_shared_keys(
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
     app: &mut App,
@@ -505,6 +526,9 @@ fn handle_shared_keys(
     themes: &ThemeSet,
 ) -> anyhow::Result<SharedOutcome> {
     if let Some(outcome) = handle_enter_key(app, key) {
+        return Ok(outcome);
+    }
+    if let Some(outcome) = handle_history_keys(app, key, ss, themes) {
         return Ok(outcome);
     }
     match key.code {
@@ -800,6 +824,51 @@ mod tests {
 
         assert!(matches!(outcome, Some(SharedOutcome::Handled)));
         assert_eq!(app.scroll(), 3);
+    }
+
+    #[test]
+    fn alt_left_and_alt_right_move_through_history() {
+        let ss = two_face::syntax::extra_newlines();
+        let themes = ThemeSet::load_defaults();
+        let dir = std::env::temp_dir().join(format!(
+            "leaf-history-keys-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.md");
+        let padding: String = (0..40).map(|i| format!("para {i}\n\n")).collect();
+        std::fs::write(&path, format!("[go](#t)\n\n{padding}## T\n\n{padding}")).unwrap();
+        let mut app = App::new(
+            Vec::new(),
+            Vec::new(),
+            "a.md".into(),
+            false,
+            false,
+            None,
+            None,
+        );
+        assert!(app.load_path(path, &ss, &themes));
+        app.content_area = ratatui::layout::Rect::new(0, 0, 80, 10);
+        app.open_link_with(crate::markdown::LinkId(0), |_| {});
+        let target = app.scroll();
+        assert!(target > 0);
+
+        let alt = |code| KeyEvent::new(code, KeyModifiers::ALT);
+        for code in [KeyCode::Left, KeyCode::Right] {
+            let plain = KeyEvent::new(code, KeyModifiers::NONE);
+            assert!(handle_history_keys(&mut app, &plain, &ss, &themes).is_none());
+        }
+        assert_eq!(app.scroll(), target);
+        let outcome = handle_history_keys(&mut app, &alt(KeyCode::Left), &ss, &themes);
+        assert!(matches!(outcome, Some(SharedOutcome::Handled)));
+        assert_eq!(app.scroll(), 0);
+        let outcome = handle_history_keys(&mut app, &alt(KeyCode::Right), &ss, &themes);
+        assert!(matches!(outcome, Some(SharedOutcome::Handled)));
+        assert_eq!(app.scroll(), target);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

@@ -52,3 +52,27 @@ pub(crate) fn normalize_toc(mut toc: Vec<TocEntry>) -> Vec<TocEntry> {
     toc.retain(|entry| entry.level <= max_keep);
     toc
 }
+
+pub(crate) fn heading_slugs(toc: &[TocEntry]) -> Vec<String> {
+    let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    toc.iter()
+        .map(|entry| {
+            let slug: String = entry
+                .title
+                .to_lowercase()
+                .chars()
+                .filter_map(|c| match c {
+                    ' ' => Some('-'),
+                    c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
+                    _ => None,
+                })
+                .collect();
+            let count = seen.entry(slug.clone()).or_insert(0);
+            *count += 1;
+            match *count {
+                1 => slug,
+                n => format!("{slug}-{}", n - 1),
+            }
+        })
+        .collect()
+}

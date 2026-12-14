@@ -28,6 +28,7 @@ pub(crate) enum LinkFlash {
     Copied,
     CopyFailed,
     NoneVisible,
+    TargetNotFound,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

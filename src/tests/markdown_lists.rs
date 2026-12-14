@@ -395,3 +395,160 @@ fn code_block_after_continuation_line_in_tight_list_item_renders_below_it() {
         "expected continuation line directly after first line"
     );
 }
+
+#[test]
+fn definition_lists_render_documented_forms_and_styles() {
+    use ratatui::style::Modifier;
+
+    let (ss, theme) = test_assets();
+    let markdown_theme = test_md_theme();
+    let source = "First Term\n: first definition\n: second definition with [link](https://example.test)\n\nSecond Term\n  : indented definition\n";
+    let parsed =
+        parse_markdown_with_width(source, &ss, &theme, 80, &markdown_theme, false, true, false);
+    let rendered = rendered_non_empty_lines(&parsed.lines);
+
+    assert_eq!(
+        rendered,
+        [
+            "First Term",
+            "• first definition",
+            "• second definition with #link",
+            "Second Term",
+            "• indented definition",
+        ]
+    );
+
+    let term = parsed
+        .lines
+        .iter()
+        .find(|line| line_plain_text(line) == "First Term")
+        .unwrap();
+    let term_span = term
+        .spans
+        .iter()
+        .find(|span| span.content == "First Term")
+        .unwrap();
+    assert_eq!(term_span.style.fg, Some(markdown_theme.alert_note));
+    assert!(term_span.style.add_modifier.contains(Modifier::BOLD));
+
+    let definition = parsed
+        .lines
+        .iter()
+        .find(|line| line_plain_text(line) == "• first definition")
+        .unwrap();
+    assert_eq!(definition.spans[0].content, "• ");
+    assert_eq!(
+        definition.spans[0].style.fg,
+        Some(markdown_theme.alert_note)
+    );
+    assert_eq!(definition.spans[1].content, "first definition");
+    assert_eq!(definition.spans[1].style.fg, Some(markdown_theme.text));
+    let linked_row = parsed
+        .lines
+        .iter()
+        .position(|line| line_plain_text(line) == "• second definition with #link")
+        .unwrap();
+    assert!(parsed
+        .link_spans
+        .iter()
+        .any(|link_span| link_span.line_idx == linked_row));
+}
+
+#[test]
+fn definition_list_continuations_align_under_definition_text() {
+    let (ss, theme) = test_assets();
+    let source =
+        "Term\n: first definition line with enough words to wrap across rows\n  continuation line\n";
+    let parsed =
+        parse_markdown_with_width(source, &ss, &theme, 26, &test_md_theme(), false, true, true);
+    let rendered = rendered_non_empty_lines(&parsed.lines);
+    let first = rendered
+        .iter()
+        .position(|line| line.starts_with("• first definition"))
+        .unwrap();
+    let continuation = rendered
+        .iter()
+        .find(|line| line.contains("continuation line"))
+        .unwrap();
+
+    assert!(continuation.starts_with("  "), "{rendered:?}");
+    assert!(!continuation.contains('•'), "{rendered:?}");
+    assert!(
+        first
+            < rendered
+                .iter()
+                .position(|line| line == continuation)
+                .unwrap()
+    );
+    assert!(rendered[first + 1..]
+        .iter()
+        .take_while(|line| !line.contains("continuation line"))
+        .all(|line| line.starts_with("  ") && !line.contains('•')));
+}
+
+#[test]
+fn definition_list_bullets_follow_configuration_and_context() {
+    let (ss, theme) = test_assets();
+    let bullets = vec!["-".to_string(), "+".to_string()];
+    let root = parse_markdown_with_width_and_bullets(
+        "Term\n: definition\n",
+        &ss,
+        &theme,
+        80,
+        &test_md_theme(),
+        false,
+        true,
+        false,
+        &bullets,
+    );
+    assert_eq!(
+        rendered_non_empty_lines(&root.lines),
+        ["Term", "- definition"]
+    );
+
+    let nested = parse_markdown_with_width_and_bullets(
+        "- Term\n  : definition\n",
+        &ss,
+        &theme,
+        80,
+        &test_md_theme(),
+        false,
+        true,
+        false,
+        &bullets,
+    );
+    assert_eq!(
+        rendered_non_empty_lines(&nested.lines),
+        ["- Term", "  + definition"]
+    );
+
+    let quoted = parse_markdown_with_width(
+        "> Term\n> : definition\n",
+        &ss,
+        &theme,
+        80,
+        &test_md_theme(),
+        false,
+        true,
+        false,
+    );
+    assert_eq!(
+        rendered_non_empty_lines(&quoted.lines),
+        ["▏ Term", "▏ • definition"]
+    );
+
+    let callout = parse_markdown_with_width(
+        "> [!NOTE]\n>\n> Term\n> : definition\n",
+        &ss,
+        &theme,
+        80,
+        &test_md_theme(),
+        false,
+        true,
+        false,
+    );
+    assert_eq!(
+        rendered_non_empty_lines(&callout.lines),
+        ["▏ [i] Note", "▏ Term", "▏ • definition"]
+    );
+}

@@ -55,8 +55,8 @@ use fences::normalize_code_fences;
 pub(crate) use footnotes::is_footnote_number;
 use links::{emit_linked_line, LinkedSpan};
 use lists::{
-    end_item, end_list, flush_list_item_spans, list_item_prefix, start_item, start_list, ItemState,
-    ListKind,
+    definition_item_prefixes, end_item, end_list, flush_list_item_spans, list_item_prefix,
+    start_item, start_list, ItemState, ListKind,
 };
 pub(crate) use lists::{
     is_ordered_marker, DEFAULT_LIST_BULLET_SYMBOLS, TASK_CHECKED, TASK_CHECKED_ALT, TASK_UNCHECKED,
@@ -90,6 +90,12 @@ pub(super) enum LastBlock {
     Other,
     Paragraph,
     Blockquote,
+}
+
+#[derive(Default)]
+pub(super) struct DefinitionListFrame {
+    in_definition: bool,
+    marker_emitted: bool,
 }
 
 pub(crate) fn hash_str(text: &str) -> u64 {
@@ -177,18 +183,30 @@ fn end_paragraph(
     render_width: usize,
     theme: &MarkdownTheme,
     marker_colors: &[Option<Color>],
+    definition_lists: &mut [DefinitionListFrame],
+    bullet_symbols: &[String],
+    in_definition_title: bool,
 ) {
-    flush_wrapped_spans(
+    let in_definition = in_definition_title
+        || definition_lists
+            .last()
+            .is_some_and(|frame| frame.in_definition);
+    flush_spans_in_context(
         lines,
         ranges,
         spans,
         blockquote_depth,
         list_stack,
         item_stack,
+        definition_lists,
+        bullet_symbols,
         render_width,
         theme,
         marker_colors,
     );
+    if in_definition {
+        return;
+    }
     let gap = if blockquote_depth > 0 {
         if !item_stack.is_empty() {
             Line::from(list_item_prefix(
@@ -208,13 +226,15 @@ fn end_paragraph(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn flush_pending_inline_if_any(
+fn flush_spans_in_context(
     lines: &mut Vec<Line<'static>>,
     ranges: &mut Vec<LinkSpan>,
     spans: &mut Vec<LinkedSpan>,
     blockquote_depth: usize,
     list_stack: &[ListKind],
     item_stack: &mut [ItemState],
+    definition_lists: &mut [DefinitionListFrame],
+    bullet_symbols: &[String],
     render_width: usize,
     theme: &MarkdownTheme,
     marker_colors: &[Option<Color>],
@@ -222,17 +242,41 @@ fn flush_pending_inline_if_any(
     if spans.is_empty() {
         return false;
     }
-    flush_wrapped_spans(
-        lines,
-        ranges,
-        spans,
-        blockquote_depth,
-        list_stack,
-        item_stack,
-        render_width,
-        theme,
-        marker_colors,
-    );
+    if let Some(definition) = definition_lists
+        .last_mut()
+        .filter(|definition| definition.in_definition)
+    {
+        let (first_prefix, continuation_prefix) = definition_item_prefixes(
+            blockquote_depth,
+            list_stack,
+            item_stack,
+            bullet_symbols,
+            definition.marker_emitted,
+            theme,
+            marker_colors,
+        );
+        wrapping::push_wrapped_prefixed_lines(
+            lines,
+            ranges,
+            spans,
+            first_prefix,
+            continuation_prefix,
+            render_width,
+        );
+        definition.marker_emitted = true;
+    } else {
+        flush_wrapped_spans(
+            lines,
+            ranges,
+            spans,
+            blockquote_depth,
+            list_stack,
+            item_stack,
+            render_width,
+            theme,
+            marker_colors,
+        );
+    }
     true
 }
 
@@ -344,6 +388,7 @@ fn push_text_event(
     theme: &MarkdownTheme,
     blockquote_depth: usize,
     inline: InlineStyleState,
+    definition_title: bool,
     html_style_buffer: &mut HtmlStyleBuffer,
 ) {
     if text.is_empty() {
@@ -358,7 +403,7 @@ fn push_text_event(
         return;
     }
 
-    let fallback = inline_text_style(theme, blockquote_depth, inline);
+    let fallback = inline_text_style(theme, blockquote_depth, inline, definition_title);
     push_custom_marker_spans(text, CUSTOM_MARKERS, fallback, theme, inline.link_id, spans);
 }
 
@@ -499,6 +544,8 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
     let mut html_style_buffer: HtmlStyleBuffer = None;
     let mut list_stack: Vec<ListKind> = Vec::new();
     let mut item_stack: Vec<ItemState> = Vec::new();
+    let mut definition_lists: Vec<DefinitionListFrame> = Vec::new();
+    let mut in_definition_title = false;
     let mut table: Option<TableBuf> = None;
     let mut last_block = LastBlock::Other;
     let mut blockquote_colors: Vec<Option<Color>> = Vec::new();
@@ -654,18 +701,23 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                     render_width,
                     theme_colors,
                     &blockquote_colors,
+                    &mut definition_lists,
+                    bullet_symbols,
+                    in_definition_title,
                 );
                 wraps = true;
                 last_block = LastBlock::Paragraph;
             }
             MdEvent::Start(Tag::CodeBlock(kind)) => {
-                if flush_pending_inline_if_any(
+                if flush_spans_in_context(
                     &mut lines,
                     &mut link_spans,
                     &mut spans,
                     blockquote_depth,
                     &list_stack,
                     &mut item_stack,
+                    &mut definition_lists,
+                    bullet_symbols,
                     render_width,
                     theme_colors,
                     &blockquote_colors,
@@ -765,13 +817,15 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                 push_inline_code_span(&mut spans, text.as_ref(), theme_colors, inline.link_id);
             }
             MdEvent::Start(Tag::BlockQuote(_)) => {
-                if flush_pending_inline_if_any(
+                if flush_spans_in_context(
                     &mut lines,
                     &mut link_spans,
                     &mut spans,
                     blockquote_depth,
                     &list_stack,
                     &mut item_stack,
+                    &mut definition_lists,
+                    bullet_symbols,
                     render_width,
                     theme_colors,
                     &blockquote_colors,
@@ -820,6 +874,125 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                 blockquote_colors.pop();
                 wraps = true;
                 last_block = LastBlock::Blockquote;
+            }
+            MdEvent::Start(Tag::DefinitionList) => {
+                if flush_spans_in_context(
+                    &mut lines,
+                    &mut link_spans,
+                    &mut spans,
+                    blockquote_depth,
+                    &list_stack,
+                    &mut item_stack,
+                    &mut definition_lists,
+                    bullet_symbols,
+                    render_width,
+                    theme_colors,
+                    &blockquote_colors,
+                ) {
+                    wraps = true;
+                }
+                trim_paragraph_gap_before_block(&mut lines, &mut link_spans, last_block);
+                definition_lists.push(DefinitionListFrame::default());
+                last_block = LastBlock::Other;
+            }
+            MdEvent::End(TagEnd::DefinitionList) => {
+                let flushed = flush_spans_in_context(
+                    &mut lines,
+                    &mut link_spans,
+                    &mut spans,
+                    blockquote_depth,
+                    &list_stack,
+                    &mut item_stack,
+                    &mut definition_lists,
+                    bullet_symbols,
+                    render_width,
+                    theme_colors,
+                    &blockquote_colors,
+                );
+                definition_lists
+                    .pop()
+                    .expect("definition list end without a matching start");
+                let add_gap = list_stack.is_empty();
+                if add_gap {
+                    lines.push(Line::from(""));
+                }
+                wraps = flushed || add_gap;
+                last_block = LastBlock::Other;
+            }
+            MdEvent::Start(Tag::DefinitionListTitle) => {
+                if flush_spans_in_context(
+                    &mut lines,
+                    &mut link_spans,
+                    &mut spans,
+                    blockquote_depth,
+                    &list_stack,
+                    &mut item_stack,
+                    &mut definition_lists,
+                    bullet_symbols,
+                    render_width,
+                    theme_colors,
+                    &blockquote_colors,
+                ) {
+                    wraps = true;
+                }
+                in_definition_title = true;
+                last_block = LastBlock::Other;
+            }
+            MdEvent::End(TagEnd::DefinitionListTitle) => {
+                close_inline_block(
+                    &mut html_style_buffer,
+                    &mut spans,
+                    &mut inline,
+                    theme_colors,
+                );
+                in_definition_title = false;
+                if flush_spans_in_context(
+                    &mut lines,
+                    &mut link_spans,
+                    &mut spans,
+                    blockquote_depth,
+                    &list_stack,
+                    &mut item_stack,
+                    &mut definition_lists,
+                    bullet_symbols,
+                    render_width,
+                    theme_colors,
+                    &blockquote_colors,
+                ) {
+                    wraps = true;
+                }
+                last_block = LastBlock::Other;
+            }
+            MdEvent::Start(Tag::DefinitionListDefinition) => {
+                let definition = definition_lists
+                    .last_mut()
+                    .expect("definition outside a definition list");
+                definition.in_definition = true;
+                definition.marker_emitted = false;
+                last_block = LastBlock::Other;
+            }
+            MdEvent::End(TagEnd::DefinitionListDefinition) => {
+                if flush_spans_in_context(
+                    &mut lines,
+                    &mut link_spans,
+                    &mut spans,
+                    blockquote_depth,
+                    &list_stack,
+                    &mut item_stack,
+                    &mut definition_lists,
+                    bullet_symbols,
+                    render_width,
+                    theme_colors,
+                    &blockquote_colors,
+                ) {
+                    wraps = true;
+                }
+                let definition = definition_lists
+                    .last_mut()
+                    .expect("definition end outside a definition list");
+                definition.in_definition = false;
+                definition.marker_emitted = false;
+                last_block = LastBlock::Other;
             }
             MdEvent::Start(Tag::List(start)) => {
                 if !item_stack.is_empty() && !spans.is_empty() {
@@ -887,6 +1060,7 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                     theme_colors,
                     text_depth,
                     inline,
+                    in_definition_title,
                     &mut html_style_buffer,
                 );
             }
@@ -903,17 +1077,20 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                     theme_colors,
                     blockquote_depth,
                     inline,
+                    in_definition_title,
                     &mut html_style_buffer,
                 );
             }
             MdEvent::SoftBreak | MdEvent::HardBreak if !in_code => {
-                flush_wrapped_spans(
+                flush_spans_in_context(
                     &mut lines,
                     &mut link_spans,
                     &mut spans,
                     blockquote_depth,
                     &list_stack,
                     &mut item_stack,
+                    &mut definition_lists,
+                    bullet_symbols,
                     render_width,
                     theme_colors,
                     &blockquote_colors,
@@ -940,13 +1117,15 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                     }
                     HtmlTagOutcome::HardBreak => {
                         flush_html_style_buffer(&mut html_style_buffer, &mut spans, theme_colors);
-                        flush_wrapped_spans(
+                        flush_spans_in_context(
                             &mut lines,
                             &mut link_spans,
                             &mut spans,
                             blockquote_depth,
                             &list_stack,
                             &mut item_stack,
+                            &mut definition_lists,
+                            bullet_symbols,
                             render_width,
                             theme_colors,
                             &blockquote_colors,
@@ -962,6 +1141,7 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                             theme_colors,
                             blockquote_depth,
                             inline,
+                            in_definition_title,
                             &mut html_style_buffer,
                         );
                     }
@@ -972,7 +1152,19 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
             }
             MdEvent::DisplayMath(text) => {
                 if !spans.is_empty() {
-                    emit_linked_line(&mut lines, &mut link_spans, std::mem::take(&mut spans));
+                    flush_spans_in_context(
+                        &mut lines,
+                        &mut link_spans,
+                        &mut spans,
+                        blockquote_depth,
+                        &list_stack,
+                        &mut item_stack,
+                        &mut definition_lists,
+                        bullet_symbols,
+                        render_width,
+                        theme_colors,
+                        &blockquote_colors,
+                    );
                 }
                 trim_paragraph_gap_before_block(&mut lines, &mut link_spans, last_block);
                 let raw_content = text.as_ref().trim().to_string();
@@ -1013,13 +1205,15 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                 footnotes::push_footnote_reference_span(&mut spans, n, theme_colors);
             }
             MdEvent::Start(Tag::FootnoteDefinition(label)) => {
-                if flush_pending_inline_if_any(
+                if flush_spans_in_context(
                     &mut lines,
                     &mut link_spans,
                     &mut spans,
                     blockquote_depth,
                     &list_stack,
                     &mut item_stack,
+                    &mut definition_lists,
+                    bullet_symbols,
                     render_width,
                     theme_colors,
                     &blockquote_colors,
@@ -1033,6 +1227,8 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                     &mut link_spans,
                     &mut list_stack,
                     &mut item_stack,
+                    &mut definition_lists,
+                    &mut in_definition_title,
                     &mut blockquote_depth,
                     &mut in_code,
                     &mut code_lang,
@@ -1049,13 +1245,15 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
             }
             MdEvent::End(TagEnd::FootnoteDefinition) => {
                 if !spans.is_empty() {
-                    flush_wrapped_spans(
+                    flush_spans_in_context(
                         &mut lines,
                         &mut link_spans,
                         &mut spans,
                         blockquote_depth,
                         &list_stack,
                         &mut item_stack,
+                        &mut definition_lists,
+                        bullet_symbols,
                         render_width,
                         theme_colors,
                         &blockquote_colors,
@@ -1070,6 +1268,8 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                     &mut link_spans,
                     &mut list_stack,
                     &mut item_stack,
+                    &mut definition_lists,
+                    &mut in_definition_title,
                     &mut blockquote_depth,
                     &mut in_code,
                     &mut code_lang,

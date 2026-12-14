@@ -389,6 +389,18 @@ fn list_copy_preserves_bullet_symbols_inside_user_text() {
 }
 
 #[test]
+fn definition_list_copy_strips_generated_markers_but_preserves_user_bullets() {
+    let _guard = lock_theme_test_state();
+    let source = "•\n: definition • text";
+
+    assert_eq!(
+        copy_at(source, "definition", KeyModifiers::CONTROL),
+        ["definition • text"]
+    );
+    assert_eq!(copy_at(source, "•", KeyModifiers::CONTROL), ["•"]);
+}
+
+#[test]
 fn line_number_gutter_is_never_copied() {
     let _guard = lock_theme_test_state();
     let mut app = app_for("Hello world");

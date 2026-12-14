@@ -5,7 +5,10 @@ use crate::markdown::{
     BLOCKQUOTE_BAR, DEFAULT_LIST_BULLET_SYMBOLS, TASK_CHECKED, TASK_CHECKED_ALT, TASK_UNCHECKED,
 };
 use crate::theme::{app_theme, MarkdownTheme};
-use ratatui::text::{Line, Span};
+use ratatui::{
+    style::Style,
+    text::{Line, Span},
+};
 use unicode_segmentation::UnicodeSegmentation;
 
 const BOX_DRAWING: &[&str] = &[
@@ -97,13 +100,22 @@ fn is_list_bullet_marker(
     theme: &MarkdownTheme,
     bullet_symbols: &[String],
 ) -> bool {
-    let Some(color) = span.style.fg else {
-        return false;
-    };
-    if color != theme.list_level_1 && color != theme.list_level_2 && color != theme.list_level_3 {
-        return false;
-    }
+    [theme.list_level_1, theme.list_level_2, theme.list_level_3]
+        .into_iter()
+        .any(|color| span.style == Style::default().fg(color))
+        && is_bullet_marker_content(span, bullet_symbols)
+}
 
+fn is_definition_bullet_marker(
+    span: &Span<'_>,
+    theme: &MarkdownTheme,
+    bullet_symbols: &[String],
+) -> bool {
+    span.style == Style::default().fg(theme.alert_note)
+        && is_bullet_marker_content(span, bullet_symbols)
+}
+
+fn is_bullet_marker_content(span: &Span<'_>, bullet_symbols: &[String]) -> bool {
     let Some(symbol) = span.content.strip_suffix(' ') else {
         return false;
     };
@@ -127,15 +139,27 @@ fn line_clusters<'a>(line: &'a Line<'_>, bullet_symbols: &[String]) -> Vec<Clust
     let chip_bgs = [theme.inline_code_bg, theme.latex_inline_bg, theme.mark_bg];
     let mut clusters = Vec::new();
     let mut col = 0;
+    let mut leading_prefix = true;
     for span in &line.spans {
         let footnote = span.style.fg == Some(theme.footnote_ref)
             && is_footnote_number(span.content.trim_end());
         let markers = marker_len(span, &theme);
-        let list_bullet = is_list_bullet_marker(span, &theme, bullet_symbols);
         let task_marker = is_task_marker(span, &theme);
         let blockquote_marker = span.content == BLOCKQUOTE_BAR;
         let border = span.content == "│";
+        let list_bullet = leading_prefix
+            && (is_list_bullet_marker(span, &theme, bullet_symbols)
+                || is_definition_bullet_marker(span, &theme, bullet_symbols));
         let chip = span.style.bg.is_some_and(|bg| chip_bgs.contains(&bg));
+        if !(span.content.chars().all(char::is_whitespace)
+            || markers > 0
+            || task_marker
+            || blockquote_marker
+            || border
+            || list_bullet)
+        {
+            leading_prefix = false;
+        }
         for (idx, symbol) in span.content.graphemes(true).enumerate() {
             let start_col = col;
             col += rendered_cluster_width(symbol);

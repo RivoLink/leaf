@@ -16,7 +16,7 @@ use super::tables::TableBuf;
 use super::toc::TocEntry;
 use super::width::display_width;
 use super::wrapping::push_wrapped_prefixed_lines;
-use super::{LastBlock, LineMapState};
+use super::{DefinitionListFrame, LastBlock, LineMapState};
 use ratatui::style::Color;
 
 pub(super) fn to_superscript(n: usize) -> String {
@@ -50,6 +50,8 @@ pub(super) struct DefinitionSnapshot {
     pub(super) link_spans: Vec<LinkSpan>,
     pub(super) list_stack: Vec<ListKind>,
     pub(super) item_stack: Vec<ItemState>,
+    pub(super) definition_lists: Vec<DefinitionListFrame>,
+    pub(super) in_definition_title: bool,
     pub(super) blockquote_depth: usize,
     pub(super) in_code: bool,
     pub(super) code_lang: String,
@@ -71,6 +73,8 @@ impl DefinitionSnapshot {
         link_spans: &mut Vec<LinkSpan>,
         list_stack: &mut Vec<ListKind>,
         item_stack: &mut Vec<ItemState>,
+        definition_lists: &mut Vec<DefinitionListFrame>,
+        in_definition_title: &mut bool,
         blockquote_depth: &mut usize,
         in_code: &mut bool,
         code_lang: &mut String,
@@ -89,6 +93,8 @@ impl DefinitionSnapshot {
             link_spans: std::mem::take(link_spans),
             list_stack: std::mem::take(list_stack),
             item_stack: std::mem::take(item_stack),
+            definition_lists: std::mem::take(definition_lists),
+            in_definition_title: std::mem::replace(in_definition_title, false),
             blockquote_depth: std::mem::replace(blockquote_depth, 0),
             in_code: std::mem::replace(in_code, false),
             code_lang: std::mem::take(code_lang),
@@ -111,6 +117,8 @@ impl DefinitionSnapshot {
         link_spans: &mut Vec<LinkSpan>,
         list_stack: &mut Vec<ListKind>,
         item_stack: &mut Vec<ItemState>,
+        definition_lists: &mut Vec<DefinitionListFrame>,
+        in_definition_title: &mut bool,
         blockquote_depth: &mut usize,
         in_code: &mut bool,
         code_lang: &mut String,
@@ -128,6 +136,8 @@ impl DefinitionSnapshot {
         *link_spans = self.link_spans;
         *list_stack = self.list_stack;
         *item_stack = self.item_stack;
+        *definition_lists = self.definition_lists;
+        *in_definition_title = self.in_definition_title;
         *blockquote_depth = self.blockquote_depth;
         *in_code = self.in_code;
         *code_lang = self.code_lang;

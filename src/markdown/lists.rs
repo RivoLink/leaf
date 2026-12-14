@@ -140,6 +140,53 @@ pub(super) fn flush_list_item_spans(
     );
 }
 
+fn bullet_symbol_for_depth(depth: usize, bullet_symbols: &[String]) -> String {
+    let fallback = DEFAULT_LIST_BULLET_SYMBOLS[depth.min(DEFAULT_LIST_BULLET_SYMBOLS.len() - 1)];
+    bullet_symbols
+        .get(depth)
+        .or_else(|| bullet_symbols.last())
+        .cloned()
+        .unwrap_or_else(|| fallback.to_owned())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn definition_item_prefixes(
+    blockquote_depth: usize,
+    list_stack: &[ListKind],
+    item_stack: &mut [ItemState],
+    bullet_symbols: &[String],
+    marker_emitted: bool,
+    theme: &MarkdownTheme,
+    marker_colors: &[Option<ratatui::style::Color>],
+) -> (Vec<Span<'static>>, Vec<Span<'static>>) {
+    let mut first_prefix = list_item_prefix(
+        blockquote_depth,
+        list_stack,
+        item_stack,
+        theme,
+        marker_colors,
+    );
+    let mut continuation_prefix = list_item_prefix(
+        blockquote_depth,
+        list_stack,
+        item_stack,
+        theme,
+        marker_colors,
+    );
+    let marker = format!(
+        "{} ",
+        bullet_symbol_for_depth(list_stack.len(), bullet_symbols)
+    );
+    let marker_width = display_width(&marker);
+    if marker_emitted {
+        first_prefix.push(Span::raw(" ".repeat(marker_width)));
+    } else {
+        first_prefix.push(Span::styled(marker, Style::default().fg(theme.alert_note)));
+    }
+    continuation_prefix.push(Span::raw(" ".repeat(marker_width)));
+    (first_prefix, continuation_prefix)
+}
+
 pub(super) fn start_list(
     lines: &mut Vec<Line<'static>>,
     ranges: &mut Vec<LinkSpan>,
@@ -151,17 +198,7 @@ pub(super) fn start_list(
     trim_paragraph_gap_before_block(lines, ranges, last_block);
     let kind = match start {
         Some(n) => ListKind::Ordered(n),
-        None => {
-            let depth = list_stack.len();
-            let fallback =
-                DEFAULT_LIST_BULLET_SYMBOLS[depth.min(DEFAULT_LIST_BULLET_SYMBOLS.len() - 1)];
-            let symbol = bullet_symbols
-                .get(depth)
-                .or_else(|| bullet_symbols.last())
-                .map(String::as_str)
-                .unwrap_or(fallback);
-            ListKind::Unordered(symbol.to_owned())
-        }
+        None => ListKind::Unordered(bullet_symbol_for_depth(list_stack.len(), bullet_symbols)),
     };
     list_stack.push(kind);
 }

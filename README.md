@@ -51,6 +51,8 @@ Install the crate from [crates.io](https://crates.io/crates/leaf-markdown-viewer
 cargo install leaf-markdown-viewer
 ```
 
+Mermaid diagrams are drawn by the default `mermaid` feature. Without it (`--no-default-features`), pie charts are still drawn and other diagrams show their source.
+
 **Scoop (Windows)**
 
 Install the app from [scoop.sh](https://scoop.sh/#/apps?q=leaf-markdown-viewer):

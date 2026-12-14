@@ -9,7 +9,11 @@ use crate::{
     render::{ui, CONTENT_HORIZONTAL_PADDING, SCROLLBAR_WIDTH},
 };
 use anyhow::Result;
-use crossterm::event::{self, poll, Event, KeyEventKind, MouseEventKind};
+use crossterm::{
+    event::{self, poll, Event, KeyEventKind, MouseEventKind},
+    execute,
+    terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate},
+};
 use ratatui::{backend::CrosstermBackend, Terminal};
 use std::{
     fs::OpenOptions,
@@ -38,9 +42,24 @@ const HISTORY_FLASH_DURATION: Duration = Duration::from_millis(FLASH_DURATION_MS
 const COPY_HIGHLIGHT_DURATION: Duration = Duration::from_millis(COPY_HIGHLIGHT_DURATION_MS);
 const DOUBLE_CLICK_THRESHOLD: Duration = Duration::from_millis(400);
 const MOUSE_SCROLL_STEP: usize = 3;
+const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 
 pub(crate) fn should_handle_key(kind: KeyEventKind) -> bool {
     !matches!(kind, KeyEventKind::Release)
+}
+
+/// Time left before the next frame may be drawn, or `None` when it is already due.
+pub(crate) fn frame_wait(since_last_draw: Option<Duration>) -> Option<Duration> {
+    since_last_draw
+        .and_then(|elapsed| FRAME_INTERVAL.checked_sub(elapsed))
+        .filter(|wait| !wait.is_zero())
+}
+
+fn draw_frame(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, app: &mut App) -> Result<()> {
+    execute!(terminal.backend_mut(), BeginSynchronizedUpdate)?;
+    let drawn = terminal.draw(|f| ui(f, app)).map(|_| ());
+    execute!(terminal.backend_mut(), EndSynchronizedUpdate)?;
+    Ok(drawn?)
 }
 
 fn open_url_in_background(url: &str) {
@@ -105,6 +124,7 @@ pub(crate) fn run(
     const RESIZE_DEBOUNCE: Duration = Duration::from_millis(120);
     const PICKER_LOAD_POLL_INTERVAL: Duration = Duration::from_millis(50);
     let mut needs_redraw = !initial_draw_done;
+    let mut last_draw: Option<Instant> = None;
     let mut pending_resize: Option<Instant> = None;
     let mut last_title_filename: Option<String> = app.title_filename().map(str::to_string);
     sync_render_width(terminal, app, ss, themes)?;
@@ -130,9 +150,18 @@ pub(crate) fn run(
             last_title_filename = current_title_filename.map(str::to_string);
         }
 
+        // Handle queued input before drawing, so a wheel burst costs one repaint per
+        // frame instead of one per event.
         if needs_redraw {
-            terminal.draw(|f| ui(f, app))?;
-            needs_redraw = false;
+            let input_pending = match frame_wait(last_draw.map(|drawn| drawn.elapsed())) {
+                Some(wait) => poll(wait)?,
+                None => false,
+            };
+            if !input_pending {
+                draw_frame(terminal, app)?;
+                last_draw = Some(Instant::now());
+                needs_redraw = false;
+            }
         }
 
         let flash_timeout = app

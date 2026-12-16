@@ -22,6 +22,38 @@ pub(crate) enum ListBulletSymbolsSetting {
     Invalid,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum SidebarPosition {
+    #[default]
+    Left,
+    Right,
+}
+
+impl SidebarPosition {
+    pub(crate) fn border_x(self, panel: ratatui::layout::Rect) -> u16 {
+        match self {
+            Self::Left => panel.x.saturating_add(panel.width).saturating_sub(1),
+            Self::Right => panel.x,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum SidebarPositionSetting {
+    #[default]
+    Unset,
+    Valid(SidebarPosition),
+    Invalid,
+}
+
+pub(crate) fn parse_sidebar_position(value: &str) -> Option<SidebarPosition> {
+    match value {
+        "left" => Some(SidebarPosition::Left),
+        "right" => Some(SidebarPosition::Right),
+        _ => None,
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PageScrollSize {
     Rows(usize),
@@ -75,6 +107,11 @@ pub(crate) struct LeafConfig {
     #[serde(rename = "toc-on-startup")]
     pub(crate) toc_on_startup: Option<bool>,
     #[serde(
+        rename = "toc-sidebar-position",
+        deserialize_with = "deserialize_sidebar_position"
+    )]
+    pub(crate) toc_sidebar_position: SidebarPositionSetting,
+    #[serde(
         rename = "file-history-length",
         deserialize_with = "deserialize_lenient_i32"
     )]
@@ -110,6 +147,15 @@ impl LeafConfig {
             PageScrollSizeSetting::Valid(size) => size,
             PageScrollSizeSetting::Unset | PageScrollSizeSetting::Invalid => {
                 PageScrollSize::default()
+            }
+        }
+    }
+
+    pub(crate) fn resolved_toc_sidebar_position(&self) -> SidebarPosition {
+        match self.toc_sidebar_position {
+            SidebarPositionSetting::Valid(position) => position,
+            SidebarPositionSetting::Unset | SidebarPositionSetting::Invalid => {
+                SidebarPosition::default()
             }
         }
     }
@@ -190,6 +236,17 @@ where
     Ok(match value.as_str().and_then(parse_page_scroll_size) {
         Some(size) => PageScrollSizeSetting::Valid(size),
         None => PageScrollSizeSetting::Invalid,
+    })
+}
+
+fn deserialize_sidebar_position<'de, D>(deserializer: D) -> Result<SidebarPositionSetting, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let value = toml::Value::deserialize(deserializer)?;
+    Ok(match value.as_str().and_then(parse_sidebar_position) {
+        Some(position) => SidebarPositionSetting::Valid(position),
+        None => SidebarPositionSetting::Invalid,
     })
 }
 
@@ -288,6 +345,9 @@ pub(crate) fn load_config(overrides: &CliOverrides) -> (LeafConfig, Option<Strin
     let mut warnings: Vec<String> = Vec::new();
     if config.page_scroll_size == PageScrollSizeSetting::Invalid {
         warnings.push("page-scroll-size is invalid, using default (20rows)".to_string());
+    }
+    if config.toc_sidebar_position == SidebarPositionSetting::Invalid {
+        warnings.push("toc-sidebar-position is invalid, using default (left)".to_string());
     }
     if let Some(warning) = config.validate_scrollbar_thumb_symbol() {
         warnings.push(warning.to_string());

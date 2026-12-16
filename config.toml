@@ -91,6 +91,12 @@ watch = false
 # Default: "78cells"
 # file-picker-width = "78cells"
 
+# Side of the TOC sidebar: "left" or "right"
+# Also moves the file list in diff mode.
+# Invalid values fall back to the default.
+# Default: "left"
+# toc-sidebar-position = "left"
+
 # Width of the TOC and file-list side panels
 # Accepted formats:
 #   "NN%":     percent of terminal width, converted to cells (ceil)

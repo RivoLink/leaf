@@ -259,6 +259,7 @@ pub(crate) struct App {
     pub(super) mode: AppMode,
     pub(super) diff_state: Option<DiffState>,
     pub(crate) toc_width: crate::picker_width::PickerWidthSpec,
+    sidebar_position: crate::config::SidebarPosition,
     pub(crate) toc_dragging: bool,
     pub(crate) toc_hover_row: Option<u16>,
     pub(crate) diff_tree_dragging: bool,
@@ -461,6 +462,7 @@ impl App {
             mode: AppMode::Document,
             diff_state: None,
             toc_width: crate::picker_width::DEFAULT_TOC_FILELIST_WIDTH,
+            sidebar_position: crate::config::SidebarPosition::Left,
             toc_dragging: false,
             toc_hover_row: None,
             diff_tree_dragging: false,
@@ -566,6 +568,14 @@ impl App {
 
     pub(crate) fn set_toc_width(&mut self, value: crate::picker_width::PickerWidthSpec) {
         self.toc_width = value;
+    }
+
+    pub(crate) fn set_sidebar_position(&mut self, value: crate::config::SidebarPosition) {
+        self.sidebar_position = value;
+    }
+
+    pub(crate) fn sidebar_position(&self) -> crate::config::SidebarPosition {
+        self.sidebar_position
     }
 
     fn max_toc_content_width(area_width: u16) -> u16 {

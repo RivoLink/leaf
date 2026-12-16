@@ -2,15 +2,9 @@ use crate::{app::App, theme::app_theme};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
-    symbols::border,
     text::{Line, Span},
-    widgets::{Block, Borders, Paragraph},
+    widgets::{Block, Paragraph},
     Frame,
-};
-
-const TOC_HEADER_BORDER: border::Set = border::Set {
-    bottom_right: "┤",
-    ..border::PLAIN
 };
 
 pub(super) fn render_toc_panel(f: &mut Frame, app: &mut App, area: Rect) {
@@ -22,6 +16,8 @@ pub(super) fn render_toc_panel(f: &mut Frame, app: &mut App, area: Rect) {
         .split(area);
     app.toc_list_area = Some(toc_chunks[1]);
 
+    let position = app.sidebar_position();
+    let (header_borders, header_border_set) = super::side_panel_header_border(position);
     let is_border_hovered = app.toc_dragging || app.toc_hover_row.is_some();
     let border_color = if is_border_hovered {
         theme.ui.toc_accent
@@ -34,8 +30,8 @@ pub(super) fn render_toc_panel(f: &mut Frame, app: &mut App, area: Rect) {
             .style(Style::default().bg(theme.ui.toc_bg))
             .block(
                 Block::default()
-                    .borders(Borders::RIGHT | Borders::BOTTOM)
-                    .border_set(TOC_HEADER_BORDER)
+                    .borders(header_borders)
+                    .border_set(header_border_set)
                     .border_style(Style::default().fg(border_color))
                     .style(Style::default().bg(theme.ui.toc_bg)),
             ),
@@ -63,7 +59,7 @@ pub(super) fn render_toc_panel(f: &mut Frame, app: &mut App, area: Rect) {
             .style(Style::default().bg(theme.ui.toc_bg))
             .block(
                 Block::default()
-                    .borders(Borders::RIGHT)
+                    .borders(super::side_panel_border(position))
                     .border_style(Style::default().fg(border_color))
                     .style(Style::default().bg(theme.ui.toc_bg)),
             ),
@@ -87,7 +83,7 @@ pub(super) fn render_toc_panel(f: &mut Frame, app: &mut App, area: Rect) {
             f.render_widget(
                 Paragraph::new("∙").style(Style::default().fg(border_color)),
                 Rect {
-                    x: toc_chunks[1].x + toc_chunks[1].width - 1,
+                    x: position.border_x(toc_chunks[1]),
                     y: row,
                     width: 1,
                     height: 1,

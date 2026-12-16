@@ -673,3 +673,47 @@ fn parse_picker_ignored_dirs_missing_defaults_to_none() {
     let config: LeafConfig = toml::from_str("").unwrap();
     assert_eq!(config.picker_ignored_dirs, None);
 }
+
+#[test]
+fn parse_toc_sidebar_position() {
+    use crate::config::{SidebarPosition, SidebarPositionSetting};
+    let config: LeafConfig = toml::from_str("").unwrap();
+    assert_eq!(config.toc_sidebar_position, SidebarPositionSetting::Unset);
+    assert_eq!(
+        config.resolved_toc_sidebar_position(),
+        SidebarPosition::Left
+    );
+
+    let config: LeafConfig = toml::from_str(r#"toc-sidebar-position = "left""#).unwrap();
+    assert_eq!(
+        config.resolved_toc_sidebar_position(),
+        SidebarPosition::Left
+    );
+
+    let config: LeafConfig = toml::from_str(r#"toc-sidebar-position = "right""#).unwrap();
+    assert_eq!(
+        config.toc_sidebar_position,
+        SidebarPositionSetting::Valid(SidebarPosition::Right)
+    );
+    assert_eq!(
+        config.resolved_toc_sidebar_position(),
+        SidebarPosition::Right
+    );
+}
+
+#[test]
+fn invalid_toc_sidebar_position_falls_back_to_left() {
+    use crate::config::{SidebarPosition, SidebarPositionSetting};
+    for toml in [
+        r#"toc-sidebar-position = "Right""#,
+        r#"toc-sidebar-position = "top""#,
+        "toc-sidebar-position = 1",
+    ] {
+        let config: LeafConfig = toml::from_str(toml).unwrap();
+        assert_eq!(config.toc_sidebar_position, SidebarPositionSetting::Invalid);
+        assert_eq!(
+            config.resolved_toc_sidebar_position(),
+            SidebarPosition::Left
+        );
+    }
+}

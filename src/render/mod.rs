@@ -8,6 +8,7 @@ mod status;
 mod toc;
 
 use crate::app::{App, AppMode};
+use crate::config::SidebarPosition;
 #[cfg(test)]
 #[allow(unused_imports)]
 pub(crate) use diff::{
@@ -23,7 +24,8 @@ pub(crate) use diff::{
 use ratatui::{
     buffer::CellWidth,
     layout::{Constraint, Direction, Layout, Rect},
-    widgets::Clear,
+    symbols::border,
+    widgets::{Borders, Clear},
     Frame,
 };
 
@@ -36,6 +38,34 @@ pub(crate) use toc::{build_toc_line_with_index, toc_header_line};
 
 pub(crate) const CONTENT_HORIZONTAL_PADDING: u16 = 1;
 pub(crate) const SCROLLBAR_WIDTH: u16 = 1;
+
+pub(super) fn side_panel_border(position: SidebarPosition) -> Borders {
+    match position {
+        SidebarPosition::Left => Borders::RIGHT,
+        SidebarPosition::Right => Borders::LEFT,
+    }
+}
+
+pub(super) fn side_panel_header_border(
+    position: SidebarPosition,
+) -> (Borders, border::Set<'static>) {
+    match position {
+        SidebarPosition::Left => (
+            Borders::RIGHT | Borders::BOTTOM,
+            border::Set {
+                bottom_right: "┤",
+                ..border::PLAIN
+            },
+        ),
+        SidebarPosition::Right => (
+            Borders::LEFT | Borders::BOTTOM,
+            border::Set {
+                bottom_left: "├",
+                ..border::PLAIN
+            },
+        ),
+    }
+}
 
 pub(crate) fn ui(f: &mut Frame, app: &mut App) {
     let area = f.area();
@@ -54,14 +84,17 @@ pub(crate) fn ui(f: &mut Frame, app: &mut App) {
     let toc_active = mode == AppMode::Document && app.is_toc_visible() && app.has_toc();
 
     let (side_area, content_area): (Option<Rect>, Rect) = if toc_active || diff_tree_visible {
+        let panel = Constraint::Length(app.toc_width_cells(app.terminal_width));
+        let content = Constraint::Min(0);
+        let (constraints, panel_idx) = match app.sidebar_position() {
+            SidebarPosition::Left => ([panel, content], 0),
+            SidebarPosition::Right => ([content, panel], 1),
+        };
         let cols = Layout::default()
             .direction(Direction::Horizontal)
-            .constraints([
-                Constraint::Length(app.toc_width_cells(app.terminal_width)),
-                Constraint::Min(0),
-            ])
+            .constraints(constraints)
             .split(root[0]);
-        (Some(cols[0]), cols[1])
+        (Some(cols[panel_idx]), cols[1 - panel_idx])
     } else {
         (None, root[0])
     };

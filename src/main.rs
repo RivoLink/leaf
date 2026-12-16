@@ -362,6 +362,7 @@ fn main() -> Result<()> {
     let CliOptions {
         picker,
         watch: watch_from_cli,
+        no_mouse,
         debug_input,
         file_arg,
         theme: cli_theme,
@@ -745,6 +746,7 @@ fn main() -> Result<()> {
     app.set_keep_soft_breaks(keep_soft_breaks_pref);
     app.set_plain_text_file(plain_text_file);
     app.set_scroll_with_enter(user_config.scroll_with_enter.unwrap_or(false));
+    app.set_mouse_capture(!no_mouse);
     app.set_config_warning(config_warning);
     if let Some(dir) = dir_arg {
         app.set_dir_arg(dir);
@@ -776,7 +778,7 @@ fn main() -> Result<()> {
     let mut stdout = io::stdout();
     terminal::set_tab_title(app.title_filename(), app.tab_title_max_filename_len());
     runtime::debug_log(debug_input, "terminal enter start");
-    let mut session = TerminalSession::enter(&mut stdout)?;
+    let mut session = TerminalSession::enter(&mut stdout, app.is_mouse_capture_enabled())?;
     runtime::debug_log(debug_input, "terminal enter done");
     let mut terminal = Terminal::new(CrosstermBackend::new(stdout))?;
     runtime::debug_log(debug_input, "terminal new done");

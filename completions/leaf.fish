@@ -6,6 +6,7 @@ complete -c leaf -s e -l editor -x -a "nano vim vi nvim micro hx emacs jed code 
 complete -c leaf -l inline -x -a "ansi plain" -d "Render to stdout (no TUI)"
 complete -c leaf -s d -l diff -x -a "working cached staged" -d "View git diff (positional path restricts scope)"
 complete -c leaf -l width -x -d "Set maximum content width (min: 20)"
+complete -c leaf -l no-mouse -d "Start with mouse capture off (toggle with Shift+M)"
 complete -c leaf -l picker -d "Open the file browser picker"
 complete -c leaf -l fuzzy -d "Open the fuzzy file picker (KEYWORD pre-fills the filter)"
 complete -c leaf -s H -l history -x -a "edit remove list" -d "Open picker, or edit/remove/list file history"

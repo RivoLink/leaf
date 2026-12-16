@@ -72,6 +72,8 @@ pub(crate) struct LeafConfig {
         deserialize_with = "deserialize_lenient_picker_width"
     )]
     pub(crate) toc_filelist_width: Option<PickerWidthSpec>,
+    #[serde(rename = "toc-on-startup")]
+    pub(crate) toc_on_startup: Option<bool>,
     #[serde(
         rename = "file-history-length",
         deserialize_with = "deserialize_lenient_i32"

@@ -441,6 +441,30 @@ mod tests {
     }
 
     #[test]
+    fn render_width_reserves_toc_shown_on_startup_only_with_headings() {
+        let mut app = app_with_toc();
+        app.set_toc_width(PickerWidthSpec::Cells(24));
+        app.set_toc_visible(true);
+        assert_eq!(effective_render_width_for_app(100, &app), 72);
+
+        let mut no_headings = App::new(
+            Vec::new(),
+            Vec::new(),
+            "test".to_string(),
+            false,
+            false,
+            None,
+            None,
+        );
+        no_headings.set_toc_width(PickerWidthSpec::Cells(24));
+        no_headings.set_toc_visible(true);
+        assert_eq!(effective_render_width_for_app(100, &no_headings), 97);
+
+        app.set_mode(AppMode::Diff);
+        assert_eq!(effective_render_width_for_app(100, &app), 97);
+    }
+
+    #[test]
     fn render_width_does_not_reserve_toc_when_hidden_or_in_diff_mode() {
         let mut app = app_with_toc();
         app.set_toc_width(PickerWidthSpec::Cells(40));

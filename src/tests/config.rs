@@ -388,6 +388,40 @@ fn resolve_main_line_numbers_env_var_override() {
 }
 
 #[test]
+fn parse_toc_on_startup() {
+    let config: LeafConfig = toml::from_str("toc-on-startup = true").unwrap();
+    assert_eq!(config.toc_on_startup, Some(true));
+    let config: LeafConfig = toml::from_str("toc-on-startup = false").unwrap();
+    assert_eq!(config.toc_on_startup, Some(false));
+    let config: LeafConfig = toml::from_str("").unwrap();
+    assert_eq!(config.toc_on_startup, None);
+}
+
+#[test]
+fn resolve_toc_on_startup_default_and_config_value() {
+    let _guard = super::write_theme_test_state();
+    std::env::remove_var("LEAF_TOC_ON_STARTUP");
+    assert!(!test_resolve_toc_on_startup(None));
+    assert!(test_resolve_toc_on_startup(Some(true)));
+    assert!(!test_resolve_toc_on_startup(Some(false)));
+}
+
+#[test]
+fn resolve_toc_on_startup_env_var_override() {
+    let _guard = super::write_theme_test_state();
+    std::env::set_var("LEAF_TOC_ON_STARTUP", "1");
+    assert!(test_resolve_toc_on_startup(None));
+    assert!(test_resolve_toc_on_startup(Some(false)));
+
+    std::env::set_var("LEAF_TOC_ON_STARTUP", "0");
+    assert!(!test_resolve_toc_on_startup(Some(true)));
+
+    std::env::set_var("LEAF_TOC_ON_STARTUP", "invalid");
+    assert!(test_resolve_toc_on_startup(Some(true)));
+    std::env::remove_var("LEAF_TOC_ON_STARTUP");
+}
+
+#[test]
 fn parse_hyper_link_prefix() {
     let config: LeafConfig = toml::from_str(r#"hyper-link-prefix = """#).unwrap();
     assert_eq!(config.hyper_link_prefix.as_deref(), Some(""));

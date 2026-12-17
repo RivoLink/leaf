@@ -64,6 +64,8 @@ pub(crate) use resolve_main_line_numbers as test_resolve_main_line_numbers;
 #[cfg(test)]
 pub(crate) use resolve_tab_title_length_n as test_resolve_tab_title_length_n;
 #[cfg(test)]
+pub(crate) use resolve_toc_on_startup as test_resolve_toc_on_startup;
+#[cfg(test)]
 pub(crate) use runtime::should_handle_key;
 #[cfg(test)]
 pub(crate) use theme::{
@@ -198,6 +200,12 @@ fn env_bool(name: &str) -> Option<bool> {
 
 fn resolve_main_line_numbers(config_value: Option<bool>) -> bool {
     env_bool("LEAF_MAIN_LINE_NUMBERS")
+        .or(config_value)
+        .unwrap_or(false)
+}
+
+fn resolve_toc_on_startup(config_value: Option<bool>) -> bool {
+    env_bool("LEAF_TOC_ON_STARTUP")
         .or(config_value)
         .unwrap_or(false)
 }
@@ -407,6 +415,7 @@ fn main() -> Result<()> {
     let tab_title_max_filename_len = tab_title_length.and_then(tab_title_n_to_max_filename_len);
     let file_picker_width = resolve_file_picker_width(user_config.file_picker_width);
     let toc_filelist_width = resolve_toc_filelist_width(user_config.toc_filelist_width);
+    let toc_on_startup = resolve_toc_on_startup(user_config.toc_on_startup);
     if let Some(prefix) = &user_config.hyper_link_prefix {
         markdown::set_link_marker(prefix);
     }
@@ -714,6 +723,7 @@ fn main() -> Result<()> {
     app.set_tab_title_length(tab_title_length);
     app.set_file_picker_width(file_picker_width);
     app.set_toc_width(toc_filelist_width);
+    app.set_toc_visible(toc_on_startup);
     app.set_file_history_length(effective_file_history_length);
     if let Some(was) = history_clamped_from {
         app.set_history_flash(app::HistoryFlash::LengthCapped { was });

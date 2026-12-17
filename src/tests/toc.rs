@@ -330,6 +330,25 @@ fn hint_hidden_when_toc_does_not_overflow() {
 }
 
 #[test]
+fn toc_visible_on_startup_can_be_toggled_off() {
+    let mut app = make_app_with_toc(50, 15, toc(&[(2, 0), (2, 10)]));
+    app.set_toc_visible(true);
+    assert!(app.is_toc_visible());
+    assert!(app.can_scroll_toc());
+    app.toggle_toc();
+    assert!(!app.is_toc_visible());
+    app.toggle_toc();
+    assert!(app.is_toc_visible());
+}
+
+#[test]
+fn toc_visible_on_startup_shows_nothing_without_headings() {
+    let mut app = make_app_with_toc(50, 15, Vec::new());
+    app.set_toc_visible(true);
+    assert!(!app.can_scroll_toc());
+}
+
+#[test]
 fn hint_hidden_when_toc_not_visible() {
     let app = make_app_with_overflowing_toc();
     assert!(!app.is_toc_visible());

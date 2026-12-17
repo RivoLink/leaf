@@ -102,6 +102,14 @@ watch = false
 # Default: "30cells"
 # toc-filelist-width = "30cells"
 
+# Show the TOC sidebar when a document opens
+# Only shown for documents with headings, never in diff mode.
+# Can still be toggled interactively with 't'.
+# Priority: LEAF_TOC_ON_STARTUP > this setting > default (false)
+# Accepted env values: 1 = true, 0 = false (other values ignored)
+# Default: false
+# toc-on-startup = false
+
 # Show line numbers in the main document by default
 # Can still be toggled interactively with 'l' or 'Shift+L'.
 # Priority: LEAF_MAIN_LINE_NUMBERS > this setting > default (false)

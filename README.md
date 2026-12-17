@@ -288,6 +288,7 @@ picker-ignored-dirs = ["build"]     # skipped by both pickers, replaces the buil
 fuzzy-match-path = false            # fuzzy picker also matches the relative path
 file-picker-width = "75%"           # width of the file picker (fuzzy + file browser)
 toc-filelist-width = "25%"          # width of the TOC and file-list side panels
+toc-on-startup = false              # show the TOC sidebar when a document opens
 main-line-numbers = false           # show line numbers in the main document by default
 code-line-numbers = true            # show line numbers inside fenced code blocks
 keep-soft-breaks = true             # keep source line breaks inside paragraphs

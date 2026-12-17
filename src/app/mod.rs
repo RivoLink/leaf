@@ -488,6 +488,10 @@ impl App {
         self.file_picker.ignored_dirs = dirs;
     }
 
+    pub(crate) fn set_toc_visible(&mut self, value: bool) {
+        self.toc_visible = value;
+    }
+
     pub(crate) fn set_line_numbers_visible(&mut self, value: bool) {
         self.line_number_visible = value;
     }

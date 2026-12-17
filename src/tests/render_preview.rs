@@ -165,14 +165,15 @@ fn preview_submodule_single_column() {
 #[test]
 fn preview_mode_only_before_shows_content() {
     let _guard = crate::tests::lock_theme_test_state();
-    use crate::app::{build_preview_pair, DiffSpec};
+    use crate::app::build_preview_pair_with_sides;
     use crate::diff::parse_unified_diff;
 
-    let src = "diff --git a/Cargo.toml b/Cargo.toml\nold mode 100644\nnew mode 100755\n";
+    let src = "diff --git a/mode-only.txt b/mode-only.txt\nold mode 100644\nnew mode 100755\n";
     let files = parse_unified_diff(src);
     assert_eq!(files.len(), 1);
+    let content = "package = \"leaf\"\nversion = \"1.29.3\"\nedition = \"2021\"";
     let (ss, theme) = test_assets();
-    let pair = build_preview_pair(&files[0], &DiffSpec::default(), &ss, &theme);
+    let pair = build_preview_pair_with_sides(&files[0], content, content, &ss, &theme);
 
     assert!(
         !pair.before_is_note,
@@ -183,16 +184,19 @@ fn preview_mode_only_before_shows_content() {
         "after side carries the mode-change note"
     );
 
-    let cargo_lines = std::fs::read_to_string("Cargo.toml")
-        .unwrap()
-        .lines()
-        .count();
-    assert_eq!(
-        pair.before_lines.len(),
-        cargo_lines,
-        "before column must mirror Cargo.toml content ({cargo_lines} lines), got {}",
-        pair.before_lines.len()
-    );
+    let before_lines: Vec<String> = pair
+        .before_lines
+        .iter()
+        .map(|line| {
+            line.spans
+                .iter()
+                .skip(3)
+                .map(|span| span.content.as_ref())
+                .collect()
+        })
+        .collect();
+    let expected_before: Vec<String> = content.lines().map(str::to_owned).collect();
+    assert_eq!(before_lines, expected_before);
     assert_eq!(
         pair.after_lines.len(),
         1,

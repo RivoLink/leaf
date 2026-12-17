@@ -776,16 +776,36 @@ fn rename_plus_content_shows_modified_label_and_rename_prelude() {
 
 #[test]
 fn pure_rename_preview_mirrors_content_with_note_on_right() {
-    use crate::app::{build_preview_pair, DiffSpec};
+    use crate::app::build_preview_pair_with_sides;
     use crate::diff::parse_unified_diff;
     let (ss, theme) = test_assets();
     let src = PURE_RENAME_DIFF;
     let files = parse_unified_diff(src);
-    let pair = build_preview_pair(&files[0], &DiffSpec::default(), &ss, &theme);
+    let content = "fn alpha() {}\nfn beta() {}";
+    let pair = build_preview_pair_with_sides(&files[0], content, content, &ss, &theme);
 
+    assert!(
+        !pair.before_is_note,
+        "pure rename preview must keep the original content on BEFORE"
+    );
     assert!(
         pair.after_is_note,
         "pure rename preview must mark AFTER as note"
+    );
+    let before_lines: Vec<String> = pair
+        .before_lines
+        .iter()
+        .map(|line| {
+            line.spans
+                .iter()
+                .skip(3)
+                .map(|span| span.content.as_ref())
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        before_lines,
+        content.lines().map(str::to_owned).collect::<Vec<_>>()
     );
     let after_text: String = pair
         .after_lines

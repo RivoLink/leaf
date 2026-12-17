@@ -51,6 +51,14 @@ Install the crate from [crates.io](https://crates.io/crates/leaf-markdown-viewer
 cargo install leaf-markdown-viewer
 ```
 
+**Nix**
+
+Install the package from [nixos.org](https://search.nixos.org/packages?channel=unstable&query=leaf-markdown-viewer#show=leaf-markdown-viewer):
+
+```bash
+nix profile add nixpkgs#leaf-markdown-viewer
+```
+
 **Scoop (Windows)**
 
 Install the app from [scoop.sh](https://scoop.sh/#/apps?q=leaf-markdown-viewer):
@@ -103,6 +111,12 @@ brew upgrade leaf-markdown-viewer
 
 ```bash
 cargo install leaf-markdown-viewer --force
+```
+
+**Nix**
+
+```bash
+nix profile upgrade leaf-markdown-viewer
 ```
 
 **Scoop (Windows)**
@@ -534,6 +548,15 @@ leaf --config remove
 leaf --auto-complete remove
 
 cargo uninstall leaf-markdown-viewer
+```
+
+**Nix**
+
+```bash
+leaf --config remove
+leaf --auto-complete remove
+
+nix profile remove leaf-markdown-viewer
 ```
 
 **Scoop (Windows)**

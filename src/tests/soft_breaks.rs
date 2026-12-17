@@ -29,6 +29,29 @@ fn soft_breaks_are_joined_or_kept() {
 }
 
 #[test]
+fn leading_br_html_block_obeys_soft_break_preference() {
+    let src = "\n<br />\nLine 5\nLine 6\n\n";
+
+    assert_eq!(rendered(src, true), ["Line 5", "Line 6"]);
+    assert_eq!(rendered(src, false), ["Line 5 Line 6"]);
+
+    let parsed = parse_at(src, 80, true);
+    let mapped_lines = parsed
+        .lines
+        .iter()
+        .zip(&parsed.source_line_map)
+        .filter_map(|(line, &source_line)| {
+            let text = crate::line_plain_text(line);
+            (!text.is_empty()).then_some((text, source_line))
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        mapped_lines,
+        [("Line 5".to_owned(), 3), ("Line 6".to_owned(), 4)]
+    );
+}
+
+#[test]
 fn joined_paragraph_is_rewrapped_as_one_logical_line() {
     let src = "one two three four five six\nseven eight nine ten";
     let parsed = parse_at(src, 20, false);

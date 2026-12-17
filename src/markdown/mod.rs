@@ -64,8 +64,8 @@ pub(crate) use lists::{
 use markers::push_custom_marker_spans;
 use spans::{
     append_html_style_text, handle_html_tag_event, handle_inline_style_event, inline_text_style,
-    push_inline_code_span, push_inline_latex_span, push_mark_span, HtmlBufferKind, HtmlStyleBuffer,
-    HtmlTagOutcome, InlineStyleState,
+    normalize_html_tag, push_inline_code_span, push_inline_latex_span, push_mark_span,
+    HtmlBufferKind, HtmlStyleBuffer, HtmlTagName, HtmlTagOutcome, InlineStyleState,
 };
 
 pub(crate) const DEFAULT_LINK_MARKER: &str = "#";
@@ -90,6 +90,11 @@ pub(super) enum LastBlock {
     Other,
     Paragraph,
     Blockquote,
+}
+
+struct LeadingBrHtmlBlock {
+    pending_source_line: Option<usize>,
+    collecting_text: bool,
 }
 
 #[derive(Default)]
@@ -379,6 +384,53 @@ fn close_inline_block(
     inline.reset_html_counters();
 }
 
+fn normalize_html_block_text(raw: &str) -> String {
+    raw.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn soft_break_joiner_between(previous_text: &str, next_text: &str) -> &'static str {
+    let previous = previous_text.chars().next_back();
+    let next = next_text
+        .chars()
+        .find(|character| !matches!(character, ' ' | '\t' | '>'));
+    width::soft_break_joiner(previous, next)
+}
+
+fn html_block_lines<'a>(
+    raw: &'a str,
+    source_offset: usize,
+) -> impl Iterator<Item = (usize, &'a str)> + 'a {
+    let mut line_offset = source_offset;
+    raw.split_inclusive('\n').map(move |line| {
+        let source_offset = line_offset;
+        line_offset += line.len();
+        (source_offset, line.strip_suffix('\n').unwrap_or(line))
+    })
+}
+
+fn leading_br_html_block_text<'a>(
+    raw: &'a str,
+    source: &str,
+    offset: usize,
+) -> Option<(usize, &'a str)> {
+    let prefix = source.get(..offset)?;
+    let (previous_lines, current_line_prefix) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
+    let previous_line = previous_lines.rsplit('\n').next().unwrap_or("");
+    if !current_line_prefix.trim().is_empty() || !previous_line.trim().is_empty() {
+        return None;
+    }
+
+    let (tag, body, text_offset) = match raw.split_once('\n') {
+        Some((tag, body)) => (tag, body, tag.len() + 1),
+        None => (raw, "", raw.len()),
+    };
+    if !matches!(normalize_html_tag(tag), Some((HtmlTagName::Br, true))) || body.contains('<') {
+        return None;
+    }
+
+    Some((text_offset, body))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn push_text_event(
     spans: &mut Vec<LinkedSpan>,
@@ -552,6 +604,7 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
     let mut callout_title: Option<CalloutTitle> = None;
     let mut prev_event_end: usize = 0;
     let mut footnotes = footnotes::FootnotesBuf::default();
+    let mut leading_br_html_block: Option<LeadingBrHtmlBlock> = None;
 
     let normalized = normalize_code_fences(src);
     let line_starts = compute_line_starts(&normalized);
@@ -562,6 +615,31 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
     for (mut ev, range) in Parser::new_ext(&normalized, parser_options).into_offset_iter() {
         state.truncate(lines.len());
         let mut before = lines.len();
+        if !matches!(&ev, MdEvent::Html(_)) {
+            if let Some(source_line) = leading_br_html_block
+                .take()
+                .and_then(|block| block.pending_source_line)
+            {
+                state.current_src_line = source_line;
+                end_paragraph(
+                    &mut lines,
+                    &mut link_spans,
+                    &mut spans,
+                    blockquote_depth,
+                    &list_stack,
+                    &mut item_stack,
+                    render_width,
+                    theme_colors,
+                    &blockquote_colors,
+                    &mut definition_lists,
+                    bullet_symbols,
+                    in_definition_title,
+                );
+                state.mark_wrapped(before, lines.len(), &lines);
+                before = lines.len();
+                last_block = LastBlock::Paragraph;
+            }
+        }
         let raw_line = byte_to_line(&line_starts, range.start);
         state.current_src_line = (raw_line + fm_line_count)
             .saturating_sub(file_mode_offset)
@@ -1065,14 +1143,10 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                 );
             }
             MdEvent::SoftBreak if !in_code && !keep_soft_breaks => {
-                let prev = normalized[..range.start].chars().next_back();
-                let next = normalized[range.end..]
-                    .chars()
-                    .find(|c| !matches!(c, ' ' | '\t' | '>'));
                 push_text_event(
                     &mut spans,
                     &mut code_buf,
-                    width::soft_break_joiner(prev, next),
+                    soft_break_joiner_between(&normalized[..range.start], &normalized[range.end..]),
                     in_code,
                     theme_colors,
                     blockquote_depth,
@@ -1140,6 +1214,120 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                             in_code,
                             theme_colors,
                             blockquote_depth,
+                            inline,
+                            in_definition_title,
+                            &mut html_style_buffer,
+                        );
+                    }
+                }
+            }
+            MdEvent::Html(raw) if !in_code => {
+                let block_text = if let Some(block) = leading_br_html_block.as_mut() {
+                    if !block.collecting_text || raw.as_ref().contains('<') {
+                        block.collecting_text = false;
+                        None
+                    } else {
+                        Some((range.start, raw.as_ref()))
+                    }
+                } else if let Some((text_offset, body)) =
+                    leading_br_html_block_text(raw.as_ref(), &normalized, range.start)
+                {
+                    close_inline_block(
+                        &mut html_style_buffer,
+                        &mut spans,
+                        &mut inline,
+                        theme_colors,
+                    );
+                    flush_spans_in_context(
+                        &mut lines,
+                        &mut link_spans,
+                        &mut spans,
+                        blockquote_depth,
+                        &list_stack,
+                        &mut item_stack,
+                        &mut definition_lists,
+                        bullet_symbols,
+                        render_width,
+                        theme_colors,
+                        &blockquote_colors,
+                    );
+                    state.mark_wrapped(before, lines.len(), &lines);
+                    before = lines.len();
+                    leading_br_html_block = Some(LeadingBrHtmlBlock {
+                        pending_source_line: None,
+                        collecting_text: true,
+                    });
+                    Some((range.start + text_offset, body))
+                } else {
+                    None
+                };
+
+                if let (Some((body_offset, body)), Some(block)) =
+                    (block_text, leading_br_html_block.as_mut())
+                {
+                    for (source_offset, raw_line) in html_block_lines(body, body_offset) {
+                        let text = normalize_html_block_text(raw_line);
+                        if text.is_empty() {
+                            continue;
+                        }
+
+                        let raw_line = byte_to_line(&line_starts, source_offset);
+                        let source_line = (raw_line + fm_line_count)
+                            .saturating_sub(file_mode_offset)
+                            .max(1);
+
+                        match (block.pending_source_line, keep_soft_breaks) {
+                            (Some(previous_source_line), true) => {
+                                state.current_src_line = previous_source_line;
+                                flush_spans_in_context(
+                                    &mut lines,
+                                    &mut link_spans,
+                                    &mut spans,
+                                    blockquote_depth,
+                                    &list_stack,
+                                    &mut item_stack,
+                                    &mut definition_lists,
+                                    bullet_symbols,
+                                    render_width,
+                                    theme_colors,
+                                    &blockquote_colors,
+                                );
+                                state.mark_wrapped(before, lines.len(), &lines);
+                                before = lines.len();
+                                state.soft_continuation = true;
+                                block.pending_source_line = Some(source_line);
+                            }
+                            (Some(_), false) => {
+                                let previous_text =
+                                    normalized[..source_offset].trim_end_matches(['\r', '\n']);
+                                push_text_event(
+                                    &mut spans,
+                                    &mut code_buf,
+                                    soft_break_joiner_between(
+                                        previous_text,
+                                        &normalized[source_offset..],
+                                    ),
+                                    in_code,
+                                    theme_colors,
+                                    text_depth,
+                                    inline,
+                                    in_definition_title,
+                                    &mut html_style_buffer,
+                                );
+                            }
+                            (None, _) => {
+                                block.pending_source_line = Some(source_line);
+                            }
+                        }
+
+                        state.current_src_line = source_line;
+                        push_text_event(
+                            &mut spans,
+                            &mut code_buf,
+                            &text,
+                            in_code,
+                            theme_colors,
+                            text_depth,
                             inline,
                             in_definition_title,
                             &mut html_style_buffer,
@@ -1296,6 +1484,12 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
         prev_event_end = range.end;
     }
 
+    if let Some(source_line) = leading_br_html_block
+        .as_ref()
+        .and_then(|block| block.pending_source_line)
+    {
+        state.current_src_line = source_line;
+    }
     if !spans.is_empty() {
         emit_linked_line(&mut lines, &mut link_spans, spans);
         state.mark_all_new(lines.len());

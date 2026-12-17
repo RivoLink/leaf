@@ -1,6 +1,7 @@
 use crate::{
     app::{App, AppMode, EditorFlash, PathKind},
     clipboard::copy_to_clipboard,
+    config::SidebarPosition,
     editor::{self, classify, open_in_editor, split_editor_cmd, EditorResult},
     render::{inner_content_area, SCROLLBAR_WIDTH},
     terminal::TerminalSession,
@@ -129,6 +130,7 @@ pub(crate) fn handle_mouse_event_with(
                     let scroll_offset = app.toc_scroll_offset(area.height);
                     if let Some(display_idx) = side_panel_list_index_at(
                         area,
+                        app.sidebar_position(),
                         app.toc_display_entries().len(),
                         scroll_offset,
                         mouse.column,
@@ -237,8 +239,10 @@ pub(crate) fn handle_mouse_event_with(
                 } else {
                     app.diff_tree_list_area
                 };
-                let left = panel_area.map_or(0, |area| area.x);
-                let new_width = mouse.column.saturating_sub(left) + 1;
+                let position = app.sidebar_position();
+                let new_width = panel_area.map_or(mouse.column.saturating_add(1), |area| {
+                    side_panel_width_for_drag(area, position, mouse.column)
+                });
                 app.set_toc_width_cells(new_width);
                 if app.toc_dragging {
                     app.toc_hover_row = Some(mouse.row);
@@ -274,6 +278,7 @@ pub(crate) fn handle_mouse_event_with(
                     let scroll_offset = app.toc_scroll_offset(area.height);
                     side_panel_list_index_at(
                         area,
+                        app.sidebar_position(),
                         app.toc_display_entries().len(),
                         scroll_offset,
                         mouse.column,
@@ -395,17 +400,27 @@ fn try_open_editor(
     }
 }
 
-const TOC_RIGHT_BORDER_WIDTH: u16 = 1;
+const SIDE_PANEL_BORDER_WIDTH: u16 = 1;
 
 fn mouse_in_toc_area(app: &App, col: u16, row: u16) -> bool {
     app.toc_list_area
         .is_some_and(|area| is_in_rect(area, col, row))
 }
 
-fn is_on_side_panel_border(area: Option<Rect>, content_y: u16, col: u16, row: u16) -> bool {
+fn is_on_side_panel_border(
+    area: Option<Rect>,
+    position: SidebarPosition,
+    content_y: u16,
+    col: u16,
+    row: u16,
+) -> bool {
     area.is_some_and(|a| {
-        let border_x = a.x + a.width - 1;
-        col >= border_x.saturating_sub(1)
+        let border_x = position.border_x(a);
+        let first = match position {
+            SidebarPosition::Left => border_x.saturating_sub(1),
+            SidebarPosition::Right => border_x,
+        };
+        col >= first
             && col <= border_x.saturating_add(1)
             && row >= content_y
             && row < a.y + a.height
@@ -413,11 +428,30 @@ fn is_on_side_panel_border(area: Option<Rect>, content_y: u16, col: u16, row: u1
 }
 
 fn is_on_toc_border(app: &App, col: u16, row: u16) -> bool {
-    is_on_side_panel_border(app.toc_list_area, app.content_area.y, col, row)
+    is_on_side_panel_border(
+        app.toc_list_area,
+        app.sidebar_position(),
+        app.content_area.y,
+        col,
+        row,
+    )
 }
 
 fn is_on_diff_tree_border(app: &App, col: u16, row: u16) -> bool {
-    is_on_side_panel_border(app.diff_tree_list_area, app.content_area.y, col, row)
+    is_on_side_panel_border(
+        app.diff_tree_list_area,
+        app.sidebar_position(),
+        app.content_area.y,
+        col,
+        row,
+    )
+}
+
+fn side_panel_width_for_drag(area: Rect, position: SidebarPosition, col: u16) -> u16 {
+    match position {
+        SidebarPosition::Left => col.saturating_sub(area.x) + 1,
+        SidebarPosition::Right => area.x.saturating_add(area.width).saturating_sub(col),
+    }
 }
 
 fn mouse_in_diff_tree_area(app: &App, col: u16, row: u16) -> bool {
@@ -428,20 +462,30 @@ fn mouse_in_diff_tree_area(app: &App, col: u16, row: u16) -> bool {
 fn diff_tree_file_index_at(app: &App, col: u16, row: u16) -> Option<usize> {
     let area = app.diff_tree_list_area?;
     let state = app.diff()?;
-    side_panel_list_index_at(area, state.files.len(), state.tree_scroll, col, row)
+    side_panel_list_index_at(
+        area,
+        app.sidebar_position(),
+        state.files.len(),
+        state.tree_scroll,
+        col,
+        row,
+    )
 }
 
 fn side_panel_list_index_at(
     area: Rect,
+    position: SidebarPosition,
     entries_len: usize,
     scroll_offset: usize,
     col: u16,
     row: u16,
 ) -> Option<usize> {
-    let inner = Rect {
-        width: area.width.saturating_sub(TOC_RIGHT_BORDER_WIDTH),
-        ..area
+    let width = area.width.saturating_sub(SIDE_PANEL_BORDER_WIDTH);
+    let x = match position {
+        SidebarPosition::Left => area.x,
+        SidebarPosition::Right => area.x.saturating_add(SIDE_PANEL_BORDER_WIDTH),
     };
+    let inner = Rect { x, width, ..area };
     if !is_in_rect(inner, col, row) {
         return None;
     }
@@ -484,26 +528,59 @@ fn strip_unc_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_on_side_panel_border, side_panel_list_index_at};
+    use super::{is_on_side_panel_border, side_panel_list_index_at, side_panel_width_for_drag};
+    use crate::config::SidebarPosition::{Left, Right};
     use ratatui::layout::Rect;
 
     #[test]
     fn side_panel_item_hit_testing_accounts_for_scroll_and_excludes_border() {
         let area = Rect::new(10, 4, 20, 3);
-        assert_eq!(side_panel_list_index_at(area, 12, 5, 10, 4), Some(5));
-        assert_eq!(side_panel_list_index_at(area, 12, 5, 18, 6), Some(7));
-        assert_eq!(side_panel_list_index_at(area, 12, 5, 29, 4), None);
-        assert_eq!(side_panel_list_index_at(area, 12, 5, 10, 7), None);
-        assert_eq!(side_panel_list_index_at(area, 7, 5, 10, 6), None);
+        assert_eq!(side_panel_list_index_at(area, Left, 12, 5, 10, 4), Some(5));
+        assert_eq!(side_panel_list_index_at(area, Left, 12, 5, 18, 6), Some(7));
+        assert_eq!(side_panel_list_index_at(area, Left, 12, 5, 29, 4), None);
+        assert_eq!(side_panel_list_index_at(area, Left, 12, 5, 10, 7), None);
+        assert_eq!(side_panel_list_index_at(area, Left, 7, 5, 10, 6), None);
     }
 
     #[test]
     fn side_panel_border_hit_testing_stays_within_the_panel_height() {
         let area = Some(Rect::new(0, 5, 30, 10));
-        assert!(is_on_side_panel_border(area, 3, 29, 3));
-        assert!(is_on_side_panel_border(area, 5, 29, 5));
-        assert!(is_on_side_panel_border(area, 5, 28, 14));
-        assert!(!is_on_side_panel_border(area, 5, 29, 4));
-        assert!(!is_on_side_panel_border(area, 5, 29, 15));
+        assert!(is_on_side_panel_border(area, Left, 3, 29, 3));
+        assert!(is_on_side_panel_border(area, Left, 5, 29, 5));
+        assert!(is_on_side_panel_border(area, Left, 5, 28, 14));
+        assert!(!is_on_side_panel_border(area, Left, 5, 29, 4));
+        assert!(!is_on_side_panel_border(area, Left, 5, 29, 15));
+    }
+
+    #[test]
+    fn right_side_panel_item_hit_testing_skips_the_left_border() {
+        let area = Rect::new(10, 4, 20, 3);
+        assert_eq!(side_panel_list_index_at(area, Right, 12, 5, 10, 4), None);
+        assert_eq!(side_panel_list_index_at(area, Right, 12, 5, 11, 4), Some(5));
+        assert_eq!(side_panel_list_index_at(area, Right, 12, 5, 29, 6), Some(7));
+        assert_eq!(side_panel_list_index_at(area, Right, 12, 5, 30, 4), None);
+    }
+
+    #[test]
+    fn right_side_panel_border_leaves_the_content_scrollbar_alone() {
+        let area = Some(Rect::new(70, 5, 30, 10));
+        assert!(is_on_side_panel_border(area, Right, 5, 70, 5));
+        assert!(is_on_side_panel_border(area, Right, 5, 71, 14));
+        assert!(is_on_side_panel_border(area, Right, 3, 70, 3));
+        assert!(!is_on_side_panel_border(area, Right, 5, 69, 5));
+        assert!(!is_on_side_panel_border(area, Right, 5, 72, 5));
+        assert!(!is_on_side_panel_border(area, Right, 5, 70, 15));
+    }
+
+    #[test]
+    fn dragging_the_border_sets_the_width_from_the_panel_edge() {
+        let left = Rect::new(0, 3, 30, 10);
+        assert_eq!(side_panel_width_for_drag(left, Left, 29), 30);
+        assert_eq!(side_panel_width_for_drag(left, Left, 39), 40);
+
+        let right = Rect::new(70, 3, 30, 10);
+        assert_eq!(side_panel_width_for_drag(right, Right, 70), 30);
+        assert_eq!(side_panel_width_for_drag(right, Right, 60), 40);
+        assert_eq!(side_panel_width_for_drag(right, Right, 99), 1);
     }
 }

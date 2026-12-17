@@ -191,6 +191,43 @@ fn file_tree_on_a_narrow_terminal_does_not_panic() {
 }
 
 #[test]
+fn file_list_follows_toc_sidebar_position() {
+    use crate::config::SidebarPosition;
+    use ratatui::{backend::TestBackend, Terminal};
+    let _guard = super::lock_theme_test_state();
+    for (position, list_x, content_x) in [
+        (SidebarPosition::Left, 0, 31),
+        (SidebarPosition::Right, 49, 0),
+    ] {
+        let mut app = diff_app(SRC, None);
+        app.set_toc_width(crate::picker_width::PickerWidthSpec::Cells(30));
+        app.set_sidebar_position(position);
+        app.diff_toggle_tree();
+        let mut terminal = Terminal::new(TestBackend::new(80, 12)).unwrap();
+        terminal.draw(|f| crate::render::ui(f, &mut app)).unwrap();
+        let buffer = terminal.backend().buffer();
+        let header: String = (0..80).map(|x| buffer[(x, 1)].symbol()).collect();
+        let border_x: u16 = match position {
+            SidebarPosition::Left => 30,
+            SidebarPosition::Right => 49,
+        };
+
+        assert_eq!(
+            app.diff_tree_list_area.map(|a| a.x),
+            Some(list_x),
+            "{position:?}"
+        );
+        assert_eq!(app.content_area.x, content_x, "{position:?}");
+        let label = header.find("FILE LIST").unwrap();
+        assert!(
+            (label > usize::from(border_x)) == (position == SidebarPosition::Right),
+            "{header}"
+        );
+        assert_eq!(buffer[(border_x, 6)].symbol(), "│", "{position:?}");
+    }
+}
+
+#[test]
 fn dragging_the_tree_border_on_a_narrow_terminal_does_not_panic() {
     let mut app = diff_app(SRC, None);
     app.diff_toggle_tree();

@@ -287,6 +287,7 @@ extras = ["txt"]                    # extra file types shown in the picker
 picker-ignored-dirs = ["build"]     # skipped by both pickers, replaces the built-in list
 fuzzy-match-path = false            # fuzzy picker also matches the relative path
 file-picker-width = "75%"           # width of the file picker (fuzzy + file browser)
+toc-sidebar-position = "left"       # side of the TOC and file-list panels: left or right
 toc-filelist-width = "25%"          # width of the TOC and file-list side panels
 toc-on-startup = false              # show the TOC sidebar when a document opens
 main-line-numbers = false           # show line numbers in the main document by default

@@ -585,3 +585,55 @@ fn focus_top_level_dismisses_hint_when_visible() {
     assert!(!app.is_toc_scroll_hint_visible());
     assert!(app.is_toc_scroll_hint_dismissed());
 }
+
+fn draw_cells(app: &mut App, width: u16, height: u16) -> Vec<Vec<String>> {
+    use ratatui::{backend::TestBackend, Terminal};
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+    terminal.draw(|f| crate::render::ui(f, app)).unwrap();
+    let buffer = terminal.backend().buffer();
+    (0..height)
+        .map(|y| {
+            (0..width)
+                .map(|x| buffer[(x, y)].symbol().to_string())
+                .collect()
+        })
+        .collect()
+}
+
+fn header_column(cells: &[Vec<String>], row: usize) -> Option<usize> {
+    let text: String = cells[row].concat();
+    text.find("TABLE OF CONTENTS")
+}
+
+#[test]
+fn toc_sidebar_is_drawn_on_the_left_by_default() {
+    let _guard = super::lock_theme_test_state();
+    let mut app = make_app_with_toc(40, 15, toc(&[(2, 0), (2, 10), (2, 20)]));
+    app.set_toc_width(crate::picker_width::PickerWidthSpec::Cells(29));
+    app.toggle_toc();
+    let cells = draw_cells(&mut app, 80, 15);
+
+    assert_eq!(app.toc_list_area.map(|a| a.x), Some(0));
+    assert_eq!(app.content_area.x, 30);
+    assert!(header_column(&cells, 1).is_some_and(|col| col < 29));
+    assert_eq!(cells[2][29], "┤");
+    assert_eq!(cells[5][29], "│");
+}
+
+#[test]
+fn toc_sidebar_position_right_moves_panel_and_border() {
+    let _guard = super::lock_theme_test_state();
+    let mut app = make_app_with_toc(40, 15, toc(&[(2, 0), (2, 10), (2, 20)]));
+    app.set_toc_width(crate::picker_width::PickerWidthSpec::Cells(29));
+    app.set_sidebar_position(crate::config::SidebarPosition::Right);
+    app.toggle_toc();
+    let cells = draw_cells(&mut app, 80, 15);
+
+    assert_eq!(app.toc_list_area.map(|a| (a.x, a.width)), Some((50, 30)));
+    assert_eq!(app.content_area.x, 0);
+    assert_eq!(app.content_area.width, 50);
+    assert!(header_column(&cells, 1).is_some_and(|col| col > 50));
+    assert_eq!(cells[2][50], "├");
+    assert_eq!(cells[5][50], "│");
+    assert_ne!(cells[5][79], "│");
+}

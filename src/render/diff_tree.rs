@@ -2,15 +2,9 @@ use crate::{app::App, diff::DiffFile, theme::app_theme};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
     style::{Modifier, Style},
-    symbols::border,
     text::{Line, Span},
-    widgets::{Block, Borders, Paragraph},
+    widgets::{Block, Paragraph},
     Frame,
-};
-
-const DIFF_TREE_HEADER_BORDER: border::Set = border::Set {
-    bottom_right: "┤",
-    ..border::PLAIN
 };
 
 pub(super) fn render_diff_tree_panel(f: &mut Frame, app: &mut App, area: Rect) {
@@ -26,6 +20,8 @@ pub(super) fn render_diff_tree_panel(f: &mut Frame, app: &mut App, area: Rect) {
 
     app.ensure_diff_tree_cursor_visible();
 
+    let position = app.sidebar_position();
+    let (header_borders, header_border_set) = super::side_panel_header_border(position);
     let is_border_hovered = app.diff_tree_dragging || app.diff_tree_hover_row.is_some();
     let border_color = if is_border_hovered {
         theme.ui.toc_accent
@@ -38,8 +34,8 @@ pub(super) fn render_diff_tree_panel(f: &mut Frame, app: &mut App, area: Rect) {
             .style(Style::default().bg(theme.ui.toc_bg))
             .block(
                 Block::default()
-                    .borders(Borders::RIGHT | Borders::BOTTOM)
-                    .border_set(DIFF_TREE_HEADER_BORDER)
+                    .borders(header_borders)
+                    .border_set(header_border_set)
                     .border_style(Style::default().fg(border_color))
                     .style(Style::default().bg(theme.ui.toc_bg)),
             ),
@@ -117,7 +113,7 @@ pub(super) fn render_diff_tree_panel(f: &mut Frame, app: &mut App, area: Rect) {
             .style(Style::default().bg(theme.ui.toc_bg))
             .block(
                 Block::default()
-                    .borders(Borders::RIGHT)
+                    .borders(super::side_panel_border(position))
                     .border_style(Style::default().fg(border_color))
                     .style(Style::default().bg(theme.ui.toc_bg)),
             ),
@@ -129,10 +125,7 @@ pub(super) fn render_diff_tree_panel(f: &mut Frame, app: &mut App, area: Rect) {
             f.render_widget(
                 Paragraph::new("∙").style(Style::default().fg(border_color)),
                 Rect {
-                    x: list_area
-                        .x
-                        .saturating_add(list_area.width)
-                        .saturating_sub(1),
+                    x: position.border_x(list_area),
                     y: row,
                     width: 1,
                     height: 1,

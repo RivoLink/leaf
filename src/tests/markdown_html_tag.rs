@@ -175,6 +175,49 @@ fn br_self_closing_html_tag_produces_hard_break() {
 }
 
 #[test]
+fn leading_br_html_block_preserves_following_text() {
+    let src = "# br-tag starting a paragraph removes content until next empty line\n\n\
+Line 1\n<br />\n\n\
+Line 2\n\n\
+Line 3\n<br />\nLine 4\n\n\
+<br />\nLine 5\nLine 6\n\n\
+Line 7\n";
+    let rendered = rendered_non_empty_lines(&parse(src));
+
+    let line5 = rendered
+        .iter()
+        .position(|line| line == "Line 5")
+        .expect("missing Line 5 on its own line");
+    let line6 = rendered
+        .iter()
+        .position(|line| line == "Line 6")
+        .expect("missing Line 6 on its own line");
+    let line7 = rendered
+        .iter()
+        .position(|line| line == "Line 7")
+        .expect("missing Line 7");
+    assert!(
+        line5 < line6 && line6 < line7,
+        "unexpected rendered order: {rendered:?}"
+    );
+}
+
+#[test]
+fn unsupported_html_block_remains_ignored() {
+    let rendered = rendered_non_empty_lines(&parse(
+        "<div>\nHTML block contents\n<br />\nHTML text after break\n</div>\n\nVisible paragraph\n",
+    ));
+
+    assert!(!rendered
+        .iter()
+        .any(|line| line.contains("HTML block contents")));
+    assert!(!rendered
+        .iter()
+        .any(|line| line.contains("HTML text after break")));
+    assert!(rendered.iter().any(|line| line == "Visible paragraph"));
+}
+
+#[test]
 fn html_bold_in_heading_applies_and_appears_in_toc() {
     let (ss, theme) = test_assets();
     let src = "# Hello <b>World</b>\n";

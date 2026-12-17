@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- next-version -->
 
+## [[1.29.4](https://github.com/RivoLink/leaf/releases/tag/1.29.4)] - 2026-12-17
+
+### Docs
+
+- add leaf banner artwork ([#421](https://github.com/RivoLink/leaf/pull/421))
+- nix package instructions ([#420](https://github.com/RivoLink/leaf/pull/420))
+
+### Fixed
+
+- isolate checkout tests ([#419](https://github.com/RivoLink/leaf/pull/419))
+- keep br block line breaks ([#418](https://github.com/RivoLink/leaf/pull/418))
+- cargo audit serde_json ([#396](https://github.com/RivoLink/leaf/pull/396))
+- cargo audit pin-project-lite ([#383](https://github.com/RivoLink/leaf/pull/383))
+- crlf frontmatter detection ([#372](https://github.com/RivoLink/leaf/pull/372))
+- cargo audit cookie url errors ([#380](https://github.com/RivoLink/leaf/pull/380))
+
+### Changed
+
+- toc sidebar position ([#417](https://github.com/RivoLink/leaf/pull/417))
+- toc on startup config ([#415](https://github.com/RivoLink/leaf/pull/415))
+- support definition lists ([#410](https://github.com/RivoLink/leaf/pull/410))
+- drop redundant regex flag ([#408](https://github.com/RivoLink/leaf/pull/408))
+- support DevOps file syntax ([#365](https://github.com/RivoLink/leaf/pull/365))
+- picker ignored dirs config ([#404](https://github.com/RivoLink/leaf/pull/404))
+- fuzzy match relative path ([#403](https://github.com/RivoLink/leaf/pull/403))
+- forward backward shortcuts ([#399](https://github.com/RivoLink/leaf/pull/399))
+- active file picker highlight ([#398](https://github.com/RivoLink/leaf/pull/398))
+- tune picker loading timing ([#397](https://github.com/RivoLink/leaf/pull/397))
+- update pulldown-cmark ([#389](https://github.com/RivoLink/leaf/pull/389))
+- list bullet symbols ([#386](https://github.com/RivoLink/leaf/pull/386))
+- scrollbar thumb symbol ([#385](https://github.com/RivoLink/leaf/pull/385))
+- scrollbar theme colors ([#384](https://github.com/RivoLink/leaf/pull/384))
+
 ## [[1.29.3](https://github.com/RivoLink/leaf/releases/tag/1.29.3)] - 2026-11-12
 
 ### Fixed

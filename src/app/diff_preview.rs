@@ -375,18 +375,9 @@ pub(crate) fn build_preview_pair(
     theme_syntect: &SyntectTheme,
 ) -> PreviewPair {
     if file.is_binary() {
-        let note = preview_empty_side_note(" binary content not shown");
-        return PreviewPair {
-            before_lines: note.clone(),
-            after_lines: note,
-            before_is_note: true,
-            after_is_note: true,
-            after_error: None,
-            first_change_row: 0,
-        };
+        return binary_preview_pair();
     }
 
-    let syntax = resolve_file_syntax(file, ss);
     let (full, after_error) = match file.change {
         crate::diff::FileChange::Submodule => (None, None),
         _ => {
@@ -395,6 +386,38 @@ pub(crate) fn build_preview_pair(
             (full, after_error)
         }
     };
+    build_preview_pair_from_resolved_sides(file, full, after_error, ss, theme_syntect)
+}
+
+#[cfg(test)]
+pub(crate) fn build_preview_pair_with_sides(
+    file: &DiffFile,
+    before: &str,
+    after: &str,
+    ss: &SyntaxSet,
+    theme_syntect: &SyntectTheme,
+) -> PreviewPair {
+    if file.is_binary() {
+        return binary_preview_pair();
+    }
+
+    build_preview_pair_from_resolved_sides(
+        file,
+        Some((before.to_owned(), after.to_owned())),
+        None,
+        ss,
+        theme_syntect,
+    )
+}
+
+fn build_preview_pair_from_resolved_sides(
+    file: &DiffFile,
+    full: Option<(String, String)>,
+    after_error: Option<String>,
+    ss: &SyntaxSet,
+    theme_syntect: &SyntectTheme,
+) -> PreviewPair {
+    let syntax = resolve_file_syntax(file, ss);
     let (before_raw, del_flags, after_raw, add_flags) = match full {
         Some((before, after)) => {
             let (del_flags, add_flags) = compute_diff_flags(file);
@@ -455,6 +478,18 @@ pub(crate) fn build_preview_pair(
         after_is_note,
         after_error,
         first_change_row,
+    }
+}
+
+fn binary_preview_pair() -> PreviewPair {
+    let note = preview_empty_side_note(" binary content not shown");
+    PreviewPair {
+        before_lines: note.clone(),
+        after_lines: note,
+        before_is_note: true,
+        after_is_note: true,
+        after_error: None,
+        first_change_row: 0,
     }
 }
 

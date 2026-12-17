@@ -59,6 +59,32 @@ fn workspace_picker_dir() -> PathBuf {
     path
 }
 
+struct TempCurrentDir {
+    root: PathBuf,
+    previous: PathBuf,
+}
+
+impl TempCurrentDir {
+    fn new(prefix: &str) -> std::io::Result<Self> {
+        let previous = std::env::current_dir()?;
+        let root = unique_temp_dir(prefix);
+        fs::create_dir_all(&root)?;
+        if let Err(error) = std::env::set_current_dir(&root) {
+            let _ = fs::remove_dir_all(&root);
+            return Err(error);
+        }
+        Ok(Self { root, previous })
+    }
+}
+
+impl Drop for TempCurrentDir {
+    fn drop(&mut self) {
+        if std::env::set_current_dir(&self.previous).is_ok() {
+            let _ = fs::remove_dir_all(&self.root);
+        }
+    }
+}
+
 fn text_position(buffer: &Buffer, text: &str) -> (u16, u16) {
     assert!(text.is_ascii());
     let symbols: Vec<String> = text.chars().map(|ch| ch.to_string()).collect();
@@ -296,7 +322,8 @@ fn active_fuzzy_file_overrides_match_accent_for_exact_path() {
 
 #[test]
 fn active_history_file_matches_relative_path_and_preserves_row_style() {
-    let _guard = lock_theme_test_state();
+    let _guard = write_theme_test_state();
+    let _cwd = TempCurrentDir::new("leaf-history-picker-cwd").unwrap();
     let root = workspace_picker_dir();
     let active_path = root.join("active.md");
     let other_path = root.join("other.md");

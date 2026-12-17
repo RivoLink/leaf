@@ -9,6 +9,7 @@ mod links;
 mod lists;
 mod markers;
 mod mermaid;
+mod scripts;
 mod spans;
 mod syntax;
 mod table_layout;
@@ -612,7 +613,9 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
         - Options::ENABLE_GFM
         - Options::ENABLE_YAML_STYLE_METADATA_BLOCKS
         - Options::ENABLE_PLUSES_DELIMITED_METADATA_BLOCKS;
-    for (mut ev, range) in Parser::new_ext(&normalized, parser_options).into_offset_iter() {
+    let events =
+        scripts::render_scripts(Parser::new_ext(&normalized, parser_options).into_offset_iter());
+    for (mut ev, range) in events {
         state.truncate(lines.len());
         let mut before = lines.len();
         if !matches!(&ev, MdEvent::Html(_)) {

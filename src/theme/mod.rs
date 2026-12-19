@@ -132,6 +132,7 @@ pub(crate) struct MarkdownTheme {
     pub(crate) blockquote_text: Color,
     pub(crate) text: Color,
     pub(crate) strong_text: Color,
+    pub(crate) muted_text: Color,
     pub(crate) latex_inline_fg: Color,
     pub(crate) latex_inline_bg: Color,
     pub(crate) latex_block_fg: Color,

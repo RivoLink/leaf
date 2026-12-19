@@ -1,4 +1,4 @@
-use super::{rendered_non_empty_lines, test_assets, test_md_theme};
+use super::{lock_theme_test_state, rendered_non_empty_lines, test_assets, test_md_theme};
 use crate::markdown::parse_markdown;
 use crate::theme::{app_theme, MarkdownTheme};
 use ratatui::style::{Color, Modifier};
@@ -585,6 +585,15 @@ fn strike_theme() -> MarkdownTheme {
     }
 }
 
+const MUTED: Color = Color::Rgb(1, 2, 3);
+
+fn muted_theme() -> MarkdownTheme {
+    MarkdownTheme {
+        muted_text: MUTED,
+        ..test_md_theme()
+    }
+}
+
 #[test]
 fn strikethrough_color_applies_to_markdown_html_and_quotes() {
     for src in [
@@ -601,9 +610,34 @@ fn strikethrough_color_applies_to_markdown_html_and_quotes() {
 }
 
 #[test]
+fn small_html_tag_mutes_text_in_paragraphs_and_quotes() {
+    for src in [
+        "a <small>quiet</small> b\n",
+        "<small>quiet</small> b\n",
+        "a <SMALL>**quiet**</SMALL> b\n",
+        "> a <small>quiet</small> b\n",
+    ] {
+        let lines = parse_with_theme(src, &muted_theme());
+        let span = find_span_containing(&lines, "quiet").expect("missing quiet span");
+        assert_eq!(span.style.fg, Some(MUTED), "{src:?}");
+        assert!(find_span_containing(&lines, "<").is_none(), "{src:?}");
+    }
+}
+
+#[test]
 fn strikethrough_color_leaves_links_and_following_text_alone() {
     let theme = strike_theme();
     let lines = parse_with_theme("~~[docs](https://a.b)~~ after\n", &theme);
+    let link = find_span_containing(&lines, "docs").expect("missing link span");
+    let after = find_span_containing(&lines, "after").expect("missing after span");
+    assert_eq!(link.style.fg, Some(theme.link_text));
+    assert_eq!(after.style.fg, Some(theme.text));
+}
+
+#[test]
+fn small_html_tag_leaves_links_and_following_text_alone() {
+    let theme = muted_theme();
+    let lines = parse_with_theme("<small>[docs](https://a.b)</small> after\n", &theme);
     let link = find_span_containing(&lines, "docs").expect("missing link span");
     let after = find_span_containing(&lines, "after").expect("missing after span");
     assert_eq!(link.style.fg, Some(theme.link_text));
@@ -635,4 +669,37 @@ fn unset_strikethrough_color_keeps_surrounding_color() {
         let span = find_span_containing(&lines, "done").expect("missing done span");
         assert_eq!(span.style.fg, Some(expected), "{src:?}");
     }
+}
+
+#[test]
+fn unclosed_small_tag_does_not_leak_into_next_paragraph() {
+    let theme = muted_theme();
+    let lines = parse_with_theme("<small>quiet\n\nplain\n", &theme);
+    let plain = find_span_containing(&lines, "plain").expect("missing plain span");
+    assert_eq!(plain.style.fg, Some(theme.text));
+}
+
+#[test]
+fn small_html_tag_styles_table_body_and_preserves_header_and_link_colors() {
+    let _theme_guard = lock_theme_test_state();
+    let theme = test_md_theme();
+    let lines = parse(
+        "| <small>small-header</small> | Label |\n\
+         |---|---|\n\
+         | <small>small-body</small> | <small>[small-link](https://example.com)</small> |\n",
+    );
+
+    let header = find_span_containing(&lines, "small-header").expect("missing header span");
+    assert_eq!(header.style.fg, Some(theme.table_header));
+    assert!(header.style.add_modifier.contains(Modifier::BOLD));
+
+    let body = find_span_containing(&lines, "small-body").expect("missing body span");
+    assert_eq!(body.style.fg, Some(theme.muted_text));
+
+    let link = find_span_containing(&lines, "small-link").expect("missing table link span");
+    assert_eq!(link.style.fg, Some(theme.link_text));
+    assert!(link.style.add_modifier.contains(Modifier::UNDERLINED));
+
+    assert!(find_span_containing(&lines, "<small>").is_none());
+    assert!(find_span_containing(&lines, "</small>").is_none());
 }

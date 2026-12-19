@@ -15,6 +15,7 @@ pub(super) struct InlineStyleState {
     pub(super) in_em: u8,
     pub(super) in_strike: u8,
     pub(super) in_underline: u8,
+    pub(super) in_small: u8,
     pub(super) link_id: Option<LinkId>,
 }
 
@@ -41,6 +42,7 @@ impl InlineStyleState {
         self.in_em = 0;
         self.in_strike = 0;
         self.in_underline = 0;
+        self.in_small = 0;
     }
 }
 
@@ -80,6 +82,7 @@ pub(super) enum HtmlTagName {
     Italic,
     Strike,
     Underline,
+    Small,
     Mark,
     Code,
     Br,
@@ -94,6 +97,8 @@ fn classify_tag_name(name: &str) -> Option<HtmlTagName> {
         Some(HtmlTagName::Strike)
     } else if name.eq_ignore_ascii_case("u") || name.eq_ignore_ascii_case("ins") {
         Some(HtmlTagName::Underline)
+    } else if name.eq_ignore_ascii_case("small") {
+        Some(HtmlTagName::Small)
     } else if name.eq_ignore_ascii_case("mark") {
         Some(HtmlTagName::Mark)
     } else if name.eq_ignore_ascii_case("code") {
@@ -172,6 +177,12 @@ pub(super) fn handle_html_tag_event(
         (HtmlTagName::Underline, false) => {
             inline.in_underline = inline.in_underline.saturating_sub(1);
         }
+        (HtmlTagName::Small, true) => {
+            inline.in_small = inline.in_small.saturating_add(1);
+        }
+        (HtmlTagName::Small, false) => {
+            inline.in_small = inline.in_small.saturating_sub(1);
+        }
         (HtmlTagName::Mark, true) => return HtmlTagOutcome::OpenStyleBuffer(HtmlBufferKind::Mark),
         (HtmlTagName::Mark, false) => {
             return HtmlTagOutcome::CloseStyleBuffer(HtmlBufferKind::Mark)
@@ -224,6 +235,9 @@ pub(super) fn inline_text_style(
         if inline.in_strike > 0 && inline.link_id.is_none() {
             style = style.fg(color);
         }
+    }
+    if inline.in_small > 0 && inline.link_id.is_none() {
+        style = style.fg(theme.muted_text);
     }
     style = style.add_modifier(inline.modifiers());
     if definition_title {

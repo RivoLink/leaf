@@ -83,7 +83,7 @@ macro_rules! theme_overrides {
             pub(super) fn apply_to(&self, theme: &mut $theme) {
                 $(
                     if let Some(color) = self.$field {
-                        theme.$field = color.0;
+                        theme.$field = color.0.into();
                     }
                 )+
             }
@@ -181,6 +181,7 @@ theme_overrides!(MarkdownThemeOverrides for MarkdownTheme {
     blockquote_text,
     text,
     strong_text,
+    strikethrough_text,
     latex_inline_fg,
     latex_inline_bg,
     latex_block_fg,

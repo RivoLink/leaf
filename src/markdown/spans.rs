@@ -210,6 +210,11 @@ pub(super) fn inline_text_style(
     if inline.in_strong > 0 && inline.link_id.is_none() {
         style = style.fg(theme.strong_text);
     }
+    if let Some(color) = theme.strikethrough_text {
+        if inline.in_strike > 0 && inline.link_id.is_none() {
+            style = style.fg(color);
+        }
+    }
     style = style.add_modifier(inline.modifiers());
     if definition_title {
         style = style.fg(theme.alert_note).add_modifier(Modifier::BOLD);

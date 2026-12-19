@@ -24,6 +24,7 @@ pub(super) struct CellInlineStyle {
     pub(super) italic: u8,
     pub(super) strikethrough: u8,
     pub(super) underline: u8,
+    pub(super) small: u8,
     pub(super) link_id: Option<LinkId>,
 }
 
@@ -283,6 +284,12 @@ pub(super) fn handle_html_tag_event_cell(raw: &str, tb: &mut TableBuf) -> HtmlTa
         }
         (HtmlTagName::Underline, false) => {
             tb.inline_style.underline = tb.inline_style.underline.saturating_sub(1);
+        }
+        (HtmlTagName::Small, true) => {
+            tb.inline_style.small = tb.inline_style.small.saturating_add(1);
+        }
+        (HtmlTagName::Small, false) => {
+            tb.inline_style.small = tb.inline_style.small.saturating_sub(1);
         }
         (HtmlTagName::Mark, true) => return HtmlTagOutcome::OpenStyleBuffer(HtmlBufferKind::Mark),
         (HtmlTagName::Mark, false) => {

@@ -1,11 +1,17 @@
 use super::{rendered_non_empty_lines, test_assets, test_md_theme};
 use crate::markdown::parse_markdown;
-use crate::theme::app_theme;
-use ratatui::style::Modifier;
+use crate::theme::{app_theme, MarkdownTheme};
+use ratatui::style::{Color, Modifier};
 
 fn parse(src: &str) -> Vec<ratatui::text::Line<'static>> {
     let (ss, theme) = test_assets();
     let (lines, _, _, _) = parse_markdown(src, &ss, &theme, &test_md_theme(), false, true).into();
+    lines
+}
+
+fn parse_with(src: &str, theme_colors: &MarkdownTheme) -> Vec<ratatui::text::Line<'static>> {
+    let (ss, theme) = test_assets();
+    let (lines, _, _, _) = parse_markdown(src, &ss, &theme, theme_colors, false, true).into();
     lines
 }
 
@@ -432,4 +438,53 @@ fn html_bold_inside_markdown_link_propagates_to_link_marker() {
         .find(|s| s.content.as_ref() == "#");
     assert!(marker.is_some(), "expected link marker '#'");
     assert!(marker.unwrap().style.add_modifier.contains(Modifier::BOLD));
+}
+
+const MUTED: Color = Color::Rgb(1, 2, 3);
+
+fn muted_theme() -> MarkdownTheme {
+    MarkdownTheme {
+        muted_text: MUTED,
+        ..test_md_theme()
+    }
+}
+
+#[test]
+fn small_html_tag_mutes_text_in_paragraphs_and_quotes() {
+    for src in [
+        "a <small>quiet</small> b\n",
+        "<small>quiet</small> b\n",
+        "a <SMALL>**quiet**</SMALL> b\n",
+        "> a <small>quiet</small> b\n",
+    ] {
+        let lines = parse_with(src, &muted_theme());
+        let span = find_span_containing(&lines, "quiet").expect("missing quiet span");
+        assert_eq!(span.style.fg, Some(MUTED), "{src:?}");
+        assert!(find_span_containing(&lines, "<").is_none(), "{src:?}");
+    }
+}
+
+#[test]
+fn small_html_tag_leaves_links_and_following_text_alone() {
+    let theme = muted_theme();
+    let lines = parse_with("<small>[docs](https://a.b)</small> after\n", &theme);
+    let link = find_span_containing(&lines, "docs").expect("missing link span");
+    let after = find_span_containing(&lines, "after").expect("missing after span");
+    assert_eq!(link.style.fg, Some(theme.link_text));
+    assert_eq!(after.style.fg, Some(theme.text));
+}
+
+#[test]
+fn unclosed_small_tag_does_not_leak_into_next_paragraph() {
+    let theme = muted_theme();
+    let lines = parse_with("<small>quiet\n\nplain\n", &theme);
+    let plain = find_span_containing(&lines, "plain").expect("missing plain span");
+    assert_eq!(plain.style.fg, Some(theme.text));
+}
+
+#[test]
+fn small_html_tag_is_consumed_inside_table_cells() {
+    let lines = parse("| h |\n| - |\n| <small>quiet</small> |\n");
+    assert!(find_span_containing(&lines, "quiet").is_some());
+    assert!(find_span_containing(&lines, "small").is_none());
 }

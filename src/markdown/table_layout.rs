@@ -322,6 +322,9 @@ pub(super) fn align_cell(
                 if inline.underline > 0 {
                     style = style.add_modifier(Modifier::UNDERLINED);
                 }
+                if inline.small > 0 && !is_header {
+                    style = style.fg(theme.muted_text);
+                }
                 if inline.link_id.is_some() {
                     style = style.fg(theme.link_text).add_modifier(Modifier::UNDERLINED);
                 }
@@ -388,4 +391,47 @@ pub(super) fn align_cell(
     }
 
     spans
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::{theme_by_preset, MarkdownTheme, ThemePreset};
+    use pulldown_cmark::Alignment;
+    use ratatui::style::Color;
+
+    const CUSTOM: Color = Color::Rgb(1, 2, 3);
+
+    fn cell_color(
+        inline: CellInlineStyle,
+        is_header: bool,
+        theme: &MarkdownTheme,
+    ) -> Option<Color> {
+        let frags = [CellFragment::Text(
+            "x".into(),
+            inline,
+            false,
+            inline.link_id,
+        )];
+        let base = Style::default().fg(theme.table_cell);
+        align_cell(&frags, 1, Alignment::Left, base, is_header, theme)[0]
+            .span
+            .style
+            .fg
+    }
+
+    #[test]
+    fn muted_color_applies_to_body_cells_only() {
+        let mut theme = theme_by_preset(ThemePreset::OceanDark).markdown;
+        theme.muted_text = CUSTOM;
+        let small = CellInlineStyle {
+            bold: 1,
+            small: 1,
+            ..Default::default()
+        };
+        assert_eq!(cell_color(small, false, &theme), Some(CUSTOM));
+        assert_eq!(cell_color(small, true, &theme), Some(theme.table_cell));
+        let plain = CellInlineStyle::default();
+        assert_eq!(cell_color(plain, false, &theme), Some(theme.table_cell));
+    }
 }

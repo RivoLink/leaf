@@ -575,3 +575,64 @@ fn html_bold_inside_markdown_link_propagates_to_link_marker() {
     assert!(marker.is_some(), "expected link marker '#'");
     assert!(marker.unwrap().style.add_modifier.contains(Modifier::BOLD));
 }
+
+const STRIKE: Color = Color::Rgb(1, 2, 3);
+
+fn strike_theme() -> MarkdownTheme {
+    MarkdownTheme {
+        strikethrough_text: Some(STRIKE),
+        ..test_md_theme()
+    }
+}
+
+#[test]
+fn strikethrough_color_applies_to_markdown_html_and_quotes() {
+    for src in [
+        "a ~~done~~ b\n",
+        "a <del>done</del> b\n",
+        "a ~~**done**~~ b\n",
+        "> a ~~done~~ b\n",
+    ] {
+        let lines = parse_with_theme(src, &strike_theme());
+        let span = find_span_containing(&lines, "done").expect("missing done span");
+        assert_eq!(span.style.fg, Some(STRIKE), "{src:?}");
+        assert!(span.style.add_modifier.contains(Modifier::CROSSED_OUT));
+    }
+}
+
+#[test]
+fn strikethrough_color_leaves_links_and_following_text_alone() {
+    let theme = strike_theme();
+    let lines = parse_with_theme("~~[docs](https://a.b)~~ after\n", &theme);
+    let link = find_span_containing(&lines, "docs").expect("missing link span");
+    let after = find_span_containing(&lines, "after").expect("missing after span");
+    assert_eq!(link.style.fg, Some(theme.link_text));
+    assert_eq!(after.style.fg, Some(theme.text));
+}
+
+#[test]
+fn strikethrough_color_preserves_link_style_in_table() {
+    let theme = strike_theme();
+    let lines = parse_with_theme("| Link |\n|---|\n| ~~[docs](https://a.b)~~ |\n", &theme);
+    let link = find_span_containing(&lines, "docs").expect("missing table link span");
+    assert_eq!(link.style.fg, Some(theme.link_text));
+    assert!(link.style.add_modifier.contains(Modifier::CROSSED_OUT));
+    assert!(link.style.add_modifier.contains(Modifier::UNDERLINED));
+}
+
+#[test]
+fn unset_strikethrough_color_keeps_surrounding_color() {
+    let theme = MarkdownTheme {
+        strikethrough_text: None,
+        ..test_md_theme()
+    };
+    for (src, expected) in [
+        ("a ~~done~~ b\n", theme.text),
+        ("> a ~~done~~ b\n", theme.blockquote_text),
+        ("a ~~**done**~~ b\n", theme.strong_text),
+    ] {
+        let lines = parse_with_theme(src, &theme);
+        let span = find_span_containing(&lines, "done").expect("missing done span");
+        assert_eq!(span.style.fg, Some(expected), "{src:?}");
+    }
+}

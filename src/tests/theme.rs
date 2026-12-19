@@ -131,6 +131,30 @@ underline_text = "#445566"
 }
 
 #[test]
+fn custom_theme_overrides_strikethrough_text() {
+    let custom: CustomThemeConfig = toml::from_str(
+        r##"
+base = "arctic"
+
+[markdown]
+strikethrough_text = "#112233"
+"##,
+    )
+    .unwrap();
+    let mut themes = BTreeMap::new();
+    themes.insert("custom".to_string(), custom);
+    let selection = resolve_theme_selection("custom", &themes, None, None).unwrap();
+    let ThemeSelection::Custom(custom) = selection else {
+        panic!("expected custom theme selection");
+    };
+
+    assert_eq!(
+        custom.theme.markdown.strikethrough_text,
+        Some(Color::Rgb(17, 34, 51))
+    );
+}
+
+#[test]
 fn resolve_theme_selection_rejects_unknown_custom_base() {
     let custom: CustomThemeConfig = toml::from_str(r#"base = "missing""#).unwrap();
     let mut themes = BTreeMap::new();

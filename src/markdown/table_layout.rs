@@ -328,6 +328,11 @@ pub(super) fn align_cell(
                 }
                 if inline.strikethrough > 0 {
                     style = style.add_modifier(Modifier::CROSSED_OUT);
+                    if let Some(color) = theme.strikethrough_text {
+                        if !is_header {
+                            style = style.fg(color);
+                        }
+                    }
                 }
                 if inline.underline > 0 {
                     style = style.add_modifier(Modifier::UNDERLINED);
@@ -398,4 +403,55 @@ pub(super) fn align_cell(
     }
 
     spans
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::{theme_by_preset, MarkdownTheme, ThemePreset};
+    use pulldown_cmark::Alignment;
+    use ratatui::style::Color;
+
+    const CUSTOM: Color = Color::Rgb(1, 2, 3);
+
+    fn cell_color(
+        inline: CellInlineStyle,
+        is_header: bool,
+        theme: &MarkdownTheme,
+    ) -> Option<Color> {
+        let frags = [CellFragment::Text(
+            "x".into(),
+            inline,
+            false,
+            inline.link_id,
+        )];
+        let base = if is_header {
+            Style::default()
+                .fg(theme.table_header)
+                .add_modifier(Modifier::BOLD)
+        } else {
+            Style::default().fg(theme.table_cell)
+        };
+        align_cell(&frags, 1, Alignment::Left, base, is_header, theme)[0]
+            .span
+            .style
+            .fg
+    }
+
+    #[test]
+    fn strikethrough_color_applies_to_body_cells_only() {
+        let mut theme = theme_by_preset(ThemePreset::OceanDark).markdown;
+        let struck = CellInlineStyle {
+            bold: 1,
+            strikethrough: 1,
+            ..Default::default()
+        };
+        assert_eq!(cell_color(struck, false, &theme), Some(theme.strong_text));
+
+        theme.strikethrough_text = Some(CUSTOM);
+        assert_eq!(cell_color(struck, false, &theme), Some(CUSTOM));
+        assert_eq!(cell_color(struck, true, &theme), Some(theme.table_header));
+        let plain = CellInlineStyle::default();
+        assert_eq!(cell_color(plain, false, &theme), Some(theme.table_cell));
+    }
 }

@@ -1,4 +1,4 @@
-use crate::theme::app_theme;
+use crate::theme::MarkdownTheme;
 use pulldown_cmark::{Alignment, Event as MdEvent, Tag, TagEnd};
 use ratatui::{
     style::{Modifier, Style},
@@ -117,6 +117,7 @@ struct TableBorder<'a> {
 pub(super) fn handle_table_event(
     table: &mut Option<TableBuf>,
     ev: &MdEvent<'_>,
+    theme: &MarkdownTheme,
     lines: &mut Vec<Line<'static>>,
     render_width: usize,
     link_urls: &mut Vec<String>,
@@ -225,7 +226,7 @@ pub(super) fn handle_table_event(
             true
         }
         MdEvent::End(TagEnd::Table) => {
-            tb.render(render_width, lines, link_spans);
+            tb.render(theme, render_width, lines, link_spans);
             *table = None;
             true
         }
@@ -489,12 +490,11 @@ impl TableBuf {
 
     pub(crate) fn render(
         &self,
+        theme: &MarkdownTheme,
         render_width: usize,
         out: &mut Vec<Line<'static>>,
         ranges: &mut Vec<LinkSpan>,
     ) {
-        let app_theme = app_theme();
-        let theme = &app_theme.markdown;
         if self.rows.is_empty() {
             return;
         }

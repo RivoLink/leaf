@@ -165,6 +165,8 @@ pub(super) const BASE_DARK_UI: UiTheme = UiTheme {
 };
 
 pub(super) const BASE_LIGHT_MARKDOWN: MarkdownTheme = MarkdownTheme {
+    italic_text: None,
+    underline_text: None,
     search_highlight_bg: Color::Rgb(232, 223, 164),
     search_match_bg: Color::Rgb(255, 210, 70),
     code_gutter: Color::Rgb(132, 148, 164),
@@ -215,6 +217,8 @@ pub(super) const BASE_LIGHT_MARKDOWN: MarkdownTheme = MarkdownTheme {
 };
 
 pub(super) const BASE_DARK_MARKDOWN: MarkdownTheme = MarkdownTheme {
+    italic_text: None,
+    underline_text: None,
     search_highlight_bg: Color::Rgb(72, 62, 16),
     search_match_bg: Color::Rgb(140, 120, 30),
     code_gutter: Color::Rgb(40, 48, 68),
@@ -313,6 +317,8 @@ pub(crate) const FOREST_THEME: AppTheme = AppTheme {
         toc_secondary_text_inactive: Color::Rgb(112, 122, 114),
     },
     markdown: MarkdownTheme {
+        italic_text: None,
+        underline_text: None,
         search_highlight_bg: Color::Rgb(74, 78, 32),
         search_match_bg: Color::Rgb(148, 156, 60),
         code_gutter: Color::Rgb(50, 66, 60),
@@ -413,6 +419,8 @@ pub(crate) const SOLARIZED_DARK_THEME: AppTheme = AppTheme {
         toc_secondary_text_inactive: Color::Rgb(131, 148, 150),
     },
     markdown: MarkdownTheme {
+        italic_text: None,
+        underline_text: None,
         search_highlight_bg: Color::Rgb(92, 74, 22),
         search_match_bg: Color::Rgb(180, 148, 40),
         code_gutter: Color::Rgb(88, 110, 117),

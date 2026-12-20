@@ -83,7 +83,7 @@ macro_rules! theme_overrides {
             pub(super) fn apply_to(&self, theme: &mut $theme) {
                 $(
                     if let Some(color) = self.$field {
-                        theme.$field = color.0;
+                        theme.$field = color.0.into();
                     }
                 )+
             }
@@ -152,6 +152,8 @@ theme_overrides!(DiffThemeOverrides for DiffTheme {
 });
 
 theme_overrides!(MarkdownThemeOverrides for MarkdownTheme {
+    italic_text,
+    underline_text,
     search_highlight_bg,
     search_match_bg,
     code_gutter,

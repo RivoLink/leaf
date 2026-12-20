@@ -207,6 +207,16 @@ pub(super) fn inline_text_style(
         Style::default().fg(theme.text)
     };
 
+    if inline.link_id.is_none() && inline.in_em > 0 {
+        if let Some(color) = theme.italic_text {
+            style = style.fg(color);
+        }
+    }
+    if inline.link_id.is_none() && inline.in_underline > 0 {
+        if let Some(color) = theme.underline_text {
+            style = style.fg(color);
+        }
+    }
     if inline.in_strong > 0 && inline.link_id.is_none() {
         style = style.fg(theme.strong_text);
     }

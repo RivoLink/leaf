@@ -307,6 +307,16 @@ pub(super) fn align_cell(
                 let expanded = expand_tabs(t, 0);
                 content_width += display_width(&expanded);
                 let mut style = base_style;
+                if !is_header && inline.link_id.is_none() && inline.italic > 0 {
+                    if let Some(color) = theme.italic_text {
+                        style = style.fg(color);
+                    }
+                }
+                if !is_header && inline.link_id.is_none() && inline.underline > 0 {
+                    if let Some(color) = theme.underline_text {
+                        style = style.fg(color);
+                    }
+                }
                 if inline.bold > 0 {
                     style = style.add_modifier(Modifier::BOLD);
                     if !is_header {

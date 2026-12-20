@@ -102,6 +102,35 @@ scrollbar_thumb = "#112233"
 }
 
 #[test]
+fn custom_theme_overrides_italic_and_underline_text_colors() {
+    let custom: CustomThemeConfig = toml::from_str(
+        r##"
+base = "arctic"
+
+[markdown]
+italic_text = "#112233"
+underline_text = "#445566"
+"##,
+    )
+    .unwrap();
+    let mut themes = BTreeMap::new();
+    themes.insert("custom".to_string(), custom);
+    let selection = resolve_theme_selection("custom", &themes, None, None).unwrap();
+    let ThemeSelection::Custom(custom) = selection else {
+        panic!("expected custom theme selection");
+    };
+
+    assert_eq!(
+        custom.theme.markdown.italic_text,
+        Some(Color::Rgb(17, 34, 51))
+    );
+    assert_eq!(
+        custom.theme.markdown.underline_text,
+        Some(Color::Rgb(68, 85, 102))
+    );
+}
+
+#[test]
 fn resolve_theme_selection_rejects_unknown_custom_base() {
     let custom: CustomThemeConfig = toml::from_str(r#"base = "missing""#).unwrap();
     let mut themes = BTreeMap::new();

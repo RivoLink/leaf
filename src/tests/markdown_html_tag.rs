@@ -1,11 +1,17 @@
 use super::{rendered_non_empty_lines, test_assets, test_md_theme};
 use crate::markdown::parse_markdown;
-use crate::theme::app_theme;
-use ratatui::style::Modifier;
+use crate::theme::{app_theme, MarkdownTheme};
+use ratatui::style::{Color, Modifier};
 
 fn parse(src: &str) -> Vec<ratatui::text::Line<'static>> {
     let (ss, theme) = test_assets();
     let (lines, _, _, _) = parse_markdown(src, &ss, &theme, &test_md_theme(), false, true).into();
+    lines
+}
+
+fn parse_with_theme(src: &str, theme_colors: &MarkdownTheme) -> Vec<ratatui::text::Line<'static>> {
+    let (ss, theme) = test_assets();
+    let (lines, _, _, _) = parse_markdown(src, &ss, &theme, theme_colors, false, true).into();
     lines
 }
 
@@ -21,6 +27,142 @@ fn find_span_containing<'a>(
         }
     }
     None
+}
+
+const ITALIC_TEXT_COLOR: Color = Color::Rgb(1, 2, 3);
+const UNDERLINE_TEXT_COLOR: Color = Color::Rgb(4, 5, 6);
+
+fn styled_text_theme() -> MarkdownTheme {
+    MarkdownTheme {
+        italic_text: Some(ITALIC_TEXT_COLOR),
+        underline_text: Some(UNDERLINE_TEXT_COLOR),
+        ..test_md_theme()
+    }
+}
+
+#[test]
+fn optional_inline_colors_apply_to_explicit_markdown_and_html_styles() {
+    let theme = styled_text_theme();
+    let lines = parse_with_theme(
+        "*mditalic* <i>htmlitalic</i> <em>emitalic</em> \
+         <u>underlined</u> <ins>inserted</ins> \
+         <u><em>underitalic</em></u> \
+         <strong><u><em>strongunderitalic</em></u></strong>\n",
+        &theme,
+    );
+
+    for text in ["mditalic", "htmlitalic", "emitalic"] {
+        let span = find_span_containing(&lines, text).expect("missing italic span");
+        assert_eq!(span.style.fg, Some(ITALIC_TEXT_COLOR), "{text}");
+        assert!(span.style.add_modifier.contains(Modifier::ITALIC), "{text}");
+    }
+
+    for text in ["underlined", "inserted"] {
+        let span = find_span_containing(&lines, text).expect("missing underline span");
+        assert_eq!(span.style.fg, Some(UNDERLINE_TEXT_COLOR), "{text}");
+        assert!(
+            span.style.add_modifier.contains(Modifier::UNDERLINED),
+            "{text}"
+        );
+    }
+
+    let both = find_span_containing(&lines, "underitalic").expect("missing nested span");
+    assert_eq!(both.style.fg, Some(UNDERLINE_TEXT_COLOR));
+    assert!(both.style.add_modifier.contains(Modifier::ITALIC));
+    assert!(both.style.add_modifier.contains(Modifier::UNDERLINED));
+
+    let strong =
+        find_span_containing(&lines, "strongunderitalic").expect("missing strong nested span");
+    assert_eq!(strong.style.fg, Some(theme.strong_text));
+    assert!(strong.style.add_modifier.contains(Modifier::BOLD));
+    assert!(strong.style.add_modifier.contains(Modifier::ITALIC));
+    assert!(strong.style.add_modifier.contains(Modifier::UNDERLINED));
+}
+
+#[test]
+fn optional_inline_colors_preserve_context_and_link_colors() {
+    let theme = styled_text_theme();
+    let lines = parse_with_theme(
+        "> quoteonly\n> *quoteitalic*\n\n\
+         [*linkeditalic*](https://example.com) \
+         [<u>linkedunderline</u>](https://example.com)\n",
+        &theme,
+    );
+
+    let quote = find_span_containing(&lines, "quoteonly").expect("missing quote span");
+    assert_eq!(quote.style.fg, Some(theme.blockquote_text));
+    assert!(quote.style.add_modifier.contains(Modifier::ITALIC));
+
+    let explicit_quote =
+        find_span_containing(&lines, "quoteitalic").expect("missing quote emphasis");
+    assert_eq!(explicit_quote.style.fg, Some(ITALIC_TEXT_COLOR));
+
+    for text in ["linkeditalic", "linkedunderline"] {
+        let span = find_span_containing(&lines, text).expect("missing linked span");
+        assert_eq!(span.style.fg, Some(theme.link_text), "{text}");
+    }
+    let linked_italic = find_span_containing(&lines, "linkeditalic").unwrap();
+    assert!(linked_italic.style.add_modifier.contains(Modifier::ITALIC));
+    let linked_underline = find_span_containing(&lines, "linkedunderline").unwrap();
+    assert!(linked_underline
+        .style
+        .add_modifier
+        .contains(Modifier::UNDERLINED));
+}
+
+#[test]
+fn optional_inline_colors_apply_to_table_body_but_not_headers_or_links() {
+    let theme = styled_text_theme();
+    let lines = parse_with_theme(
+        "| *italicheader* | <u>underheader</u> | Link |\n\
+         |---|---|---|\n\
+         | *italicbody* | <u>underbody</u> | [<u>linkedunderline</u>](https://example.com) |\n",
+        &theme,
+    );
+
+    for text in ["italicheader", "underheader"] {
+        let span = find_span_containing(&lines, text).expect("missing table header span");
+        assert_eq!(span.style.fg, Some(theme.table_header), "{text}");
+    }
+
+    let italic_body = find_span_containing(&lines, "italicbody").expect("missing italic body");
+    assert_eq!(italic_body.style.fg, Some(ITALIC_TEXT_COLOR));
+    assert!(italic_body.style.add_modifier.contains(Modifier::ITALIC));
+
+    let underline_body = find_span_containing(&lines, "underbody").expect("missing underline body");
+    assert_eq!(underline_body.style.fg, Some(UNDERLINE_TEXT_COLOR));
+    assert!(underline_body
+        .style
+        .add_modifier
+        .contains(Modifier::UNDERLINED));
+
+    let linked_underline =
+        find_span_containing(&lines, "linkedunderline").expect("missing linked table span");
+    assert_eq!(linked_underline.style.fg, Some(theme.link_text));
+    assert!(linked_underline
+        .style
+        .add_modifier
+        .contains(Modifier::UNDERLINED));
+}
+
+#[test]
+fn unset_inline_colors_keep_contextual_foregrounds() {
+    let theme = test_md_theme();
+    assert_eq!(theme.italic_text, None);
+    assert_eq!(theme.underline_text, None);
+
+    let lines = parse_with_theme(
+        "normal *italic* <u>underlined</u> **bold**\n> quote\n",
+        &theme,
+    );
+    for text in ["normal", "italic", "underlined"] {
+        let span = find_span_containing(&lines, text).expect("missing plain styled span");
+        assert_eq!(span.style.fg, Some(theme.text), "{text}");
+    }
+    let bold = find_span_containing(&lines, "bold").expect("missing bold span");
+    assert_eq!(bold.style.fg, Some(theme.strong_text));
+    let quote = find_span_containing(&lines, "quote").expect("missing quote span");
+    assert_eq!(quote.style.fg, Some(theme.blockquote_text));
 }
 
 #[test]

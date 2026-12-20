@@ -578,7 +578,7 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
     if let Some(ref pairs) = fm_pairs {
         let vertical = frontmatter::is_vertical(pairs);
         let tb = TableBuf::from_key_value_pairs(pairs, vertical);
-        tb.render(render_width, &mut lines, &mut Vec::new());
+        tb.render(theme_colors, render_width, &mut lines, &mut Vec::new());
         state.mark_all_new(lines.len());
     }
     let mut toc: Vec<TocEntry> = Vec::new();
@@ -704,6 +704,7 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
             && handle_table_event(
                 &mut table,
                 &ev,
+                theme_colors,
                 &mut lines,
                 render_width,
                 &mut link_urls,

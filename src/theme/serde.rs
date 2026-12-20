@@ -154,6 +154,7 @@ theme_overrides!(DiffThemeOverrides for DiffTheme {
 theme_overrides!(MarkdownThemeOverrides for MarkdownTheme {
     italic_text,
     underline_text,
+    strikethrough_text,
     search_highlight_bg,
     search_match_bg,
     code_gutter,

@@ -102,6 +102,7 @@ pub(crate) struct UiTheme {
 pub(crate) struct MarkdownTheme {
     pub(crate) italic_text: Option<Color>,
     pub(crate) underline_text: Option<Color>,
+    pub(crate) strikethrough_text: Option<Color>,
     pub(crate) search_highlight_bg: Color,
     pub(crate) search_match_bg: Color,
     pub(crate) code_gutter: Color,

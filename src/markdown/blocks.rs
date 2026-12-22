@@ -361,27 +361,6 @@ pub(super) struct SpecialBlockCtx<'a, F: Fn(&str) -> Vec<Span<'static>>> {
     pub(super) make_spans: F,
 }
 
-#[allow(clippy::too_many_arguments)]
-pub(super) fn push_special_block_lines<F: Fn(&str) -> Vec<Span<'static>>>(
-    lines: &mut Vec<Line<'static>>,
-    render_width: usize,
-    theme: &MarkdownTheme,
-    blockquote_depth: usize,
-    blockquote_colors: &[Option<Color>],
-    list_stack: &[ListKind],
-    item_stack: &mut [ItemState],
-    ctx: SpecialBlockCtx<'_, F>,
-) -> BlockLayout {
-    let prefix = list_item_prefix(
-        blockquote_depth,
-        list_stack,
-        item_stack,
-        theme,
-        blockquote_colors,
-    );
-    push_special_block_lines_with_prefix(lines, render_width, theme, prefix, ctx)
-}
-
 fn push_special_block_lines_with_prefix<F: Fn(&str) -> Vec<Span<'static>>>(
     lines: &mut Vec<Line<'static>>,
     render_width: usize,
@@ -516,7 +495,38 @@ pub(super) fn push_latex_block_lines(
     ctx: EmbeddedBlockCtx<'_>,
     item_stack: &mut [ItemState],
 ) -> BlockLayout {
-    let rendered = latex::to_unicode(content);
+    let prefix = list_item_prefix(
+        ctx.blockquote_depth,
+        ctx.list_stack,
+        item_stack,
+        ctx.theme,
+        ctx.blockquote_colors,
+    );
+    let prefix_width: usize = prefix
+        .iter()
+        .map(|span| display_width(span.content.as_ref()))
+        .sum();
+    let available_width = ctx.render_width.saturating_sub(prefix_width);
+    let max_inner_width = available_width
+        .saturating_sub(2)
+        .max(UnicodeWidthStr::width("latex") + 3);
+    let mut digit_width = usize::from(ctx.code_line_numbers);
+    let rendered = loop {
+        let gutter_width = if ctx.code_line_numbers {
+            digit_width + 2
+        } else {
+            1
+        };
+        let content_width = max_inner_width.saturating_sub(gutter_width + 1);
+        let Some(matrix) = latex::render_bmatrix(content, content_width) else {
+            break latex::to_unicode(content);
+        };
+        let required_digit_width = matrix.lines().count().max(1).to_string().len();
+        if !ctx.code_line_numbers || required_digit_width == digit_width {
+            break matrix;
+        }
+        digit_width = required_digit_width;
+    };
     let all_lines: Vec<&str> = rendered.lines().collect();
     let start = all_lines
         .iter()
@@ -527,14 +537,11 @@ pub(super) fn push_latex_block_lines(
         .rposition(|l| !l.trim().is_empty())
         .map_or(start, |e| e + 1);
     let content_style = Style::default().fg(ctx.theme.latex_block_fg);
-    push_special_block_lines(
+    push_special_block_lines_with_prefix(
         lines,
         ctx.render_width,
         ctx.theme,
-        ctx.blockquote_depth,
-        ctx.blockquote_colors,
-        ctx.list_stack,
-        item_stack,
+        prefix,
         SpecialBlockCtx {
             label: "latex",
             content_lines: &all_lines[start..end],

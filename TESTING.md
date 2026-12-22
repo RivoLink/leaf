@@ -82,6 +82,8 @@ While running `leaf --watch TESTING.md`:
 - confirm the content reloads automatically
 - confirm the `⟳ reloaded` indicator appears
 - press `r` to force a reload manually
+- press `w` to turn watch mode off, edit the file again, then press `r`
+- confirm the content reloads and `File reloaded` appears
 
 ### Stdin Mode
 

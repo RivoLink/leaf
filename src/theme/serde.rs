@@ -184,6 +184,7 @@ theme_overrides!(MarkdownThemeOverrides for MarkdownTheme {
     blockquote_text,
     text,
     strong_text,
+    muted_text,
     latex_inline_fg,
     latex_inline_bg,
     latex_block_fg,

@@ -337,6 +337,9 @@ pub(super) fn align_cell(
                 if inline.underline > 0 {
                     style = style.add_modifier(Modifier::UNDERLINED);
                 }
+                if inline.small > 0 && !is_header {
+                    style = style.fg(theme.muted_text);
+                }
                 if inline.link_id.is_some() {
                     style = style.fg(theme.link_text).add_modifier(Modifier::UNDERLINED);
                 }
@@ -451,6 +454,21 @@ mod tests {
         theme.strikethrough_text = Some(CUSTOM);
         assert_eq!(cell_color(struck, false, &theme), Some(CUSTOM));
         assert_eq!(cell_color(struck, true, &theme), Some(theme.table_header));
+        let plain = CellInlineStyle::default();
+        assert_eq!(cell_color(plain, false, &theme), Some(theme.table_cell));
+    }
+
+    #[test]
+    fn muted_color_applies_to_body_cells_only() {
+        let mut theme = theme_by_preset(ThemePreset::OceanDark).markdown;
+        theme.muted_text = CUSTOM;
+        let small = CellInlineStyle {
+            bold: 1,
+            small: 1,
+            ..Default::default()
+        };
+        assert_eq!(cell_color(small, false, &theme), Some(CUSTOM));
+        assert_eq!(cell_color(small, true, &theme), Some(theme.table_header));
         let plain = CellInlineStyle::default();
         assert_eq!(cell_color(plain, false, &theme), Some(theme.table_cell));
     }

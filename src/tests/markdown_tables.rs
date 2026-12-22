@@ -56,19 +56,21 @@ fn table_inline_code_has_padding() {
 #[test]
 fn table_inline_math_renders_with_latex_style() {
     let (ss, theme) = test_assets();
-    let md = "| A |\n|---|\n| $\\alpha$ |\n";
+    let md = "| A |\n|---|\n| $\\cos(\\alpha)$ |\n";
     let (lines, _, _, _) = parse_markdown(md, &ss, &theme, &test_md_theme(), false, true).into();
     let app_theme = app_theme();
     let theme_colors = &app_theme.markdown;
 
     let has_math_span = lines.iter().any(|line| {
         line.spans.iter().any(|span| {
-            span.style.bg == Some(theme_colors.latex_inline_bg) && span.content.contains('α')
+            span.style.bg == Some(theme_colors.latex_inline_bg)
+                && span.content.contains("cos(α)")
+                && !span.content.contains(r"\cos")
         })
     });
     assert!(
         has_math_span,
-        "inline math in table cell should have latex_inline_bg and render Unicode"
+        "inline table math should use latex styling and render operators and Unicode"
     );
 }
 

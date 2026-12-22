@@ -5,9 +5,15 @@ use super::width::{display_width, iter_cluster_widths};
 
 const BMATRIX_BEGIN: &str = r"\begin{bmatrix}";
 const BMATRIX_END: &str = r"\end{bmatrix}";
+const LATEX_OPERATOR_COMMANDS: &[&str] = &[
+    "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "arccot", "arcsec",
+    "arccsc", "sinh", "cosh", "tanh", "coth", "sech", "csch", "log", "ln", "exp", "lim", "min",
+    "max",
+];
 
 pub(crate) fn to_unicode(text: &str) -> String {
-    let preprocessed = strip_command_spaces(text);
+    let operators_replaced = replace_operator_commands(text);
+    let preprocessed = strip_command_spaces(&operators_replaced);
     let converted = replace_or_keep(&preprocessed);
     postprocess(&converted)
 }
@@ -435,6 +441,57 @@ fn strip_command_spaces(input: &str) -> String {
     result
 }
 
+fn replace_operator_commands(input: &str) -> String {
+    let mut result = String::with_capacity(input.len());
+    let mut i = 0;
+
+    while i < input.len() {
+        if input[i..].starts_with(r"\text{") {
+            let brace_start = i + 6;
+            if let Some((_, end)) = read_brace_group(input, brace_start) {
+                result.push_str(&input[i..end]);
+                i = end;
+                continue;
+            }
+        }
+
+        if input[i..].starts_with(r"\\") {
+            result.push_str(r"\\");
+            i += 2;
+            continue;
+        }
+
+        if let Some((operator, end)) = operator_command_at(input, i) {
+            result.push_str(operator);
+            i = end;
+            continue;
+        }
+
+        let ch = input[i..].chars().next().unwrap();
+        result.push(ch);
+        i += ch.len_utf8();
+    }
+
+    result
+}
+
+fn operator_command_at(input: &str, start: usize) -> Option<(&str, usize)> {
+    if !input[start..].starts_with('\\') {
+        return None;
+    }
+
+    let command_start = start + 1;
+    let command_end = input[command_start..]
+        .find(|character: char| !character.is_ascii_alphabetic())
+        .map_or(input.len(), |offset| command_start + offset);
+    let command = &input[command_start..command_end];
+    if !LATEX_OPERATOR_COMMANDS.contains(&command) {
+        return None;
+    }
+
+    Some((command, command_end))
+}
+
 fn postprocess(input: &str) -> String {
     let mut result = String::with_capacity(input.len());
     let mut i = 0;
@@ -739,5 +796,41 @@ fn to_subscript(ch: char) -> char {
         'u' => 'ᵤ',
         'x' => 'ₓ',
         _ => ch,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::to_unicode;
+
+    #[test]
+    fn converts_named_operator_commands() {
+        assert_eq!(
+            to_unicode(r"\sin(x)+\cos(x)+\tan(x)+\cot(x)+\sec(x)+\csc(x)"),
+            "sin(x)+cos(x)+tan(x)+cot(x)+sec(x)+csc(x)"
+        );
+        assert_eq!(
+            to_unicode(r"\arcsin(x)+\arccos(x)+\arctan(x)+\arccot(x)+\arcsec(x)+\arccsc(x)"),
+            "arcsin(x)+arccos(x)+arctan(x)+arccot(x)+arcsec(x)+arccsc(x)"
+        );
+        assert_eq!(
+            to_unicode(r"\sinh(x)+\cosh(x)+\tanh(x)+\coth(x)+\sech(x)+\csch(x)"),
+            "sinh(x)+cosh(x)+tanh(x)+coth(x)+sech(x)+csch(x)"
+        );
+        assert_eq!(
+            to_unicode(r"\log(x)+\ln(x)+\exp(x)+\lim+\min+\max"),
+            "log(x)+ln(x)+exp(x)+lim+min+max"
+        );
+    }
+
+    #[test]
+    fn preserves_operator_spacing_command_boundaries_and_text() {
+        assert_eq!(to_unicode(r"\sin x + \cos \alpha"), "sin x + cos α");
+        assert_eq!(
+            to_unicode(r"\cosine + \cosh + \cos"),
+            r"\cosine + cosh + cos"
+        );
+        assert_eq!(to_unicode(r"\text{\cos}"), r"\cos");
+        assert_eq!(super::replace_operator_commands(r"\\sin"), r"\\sin");
     }
 }

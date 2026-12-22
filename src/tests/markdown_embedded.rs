@@ -7,7 +7,7 @@ use crate::*;
 fn inline_latex_renders_with_latex_style() {
     let (ss, theme) = test_assets();
     let (lines, _, _, _) = parse_markdown(
-        "The formula $x^2 + y^2$ is here.\n",
+        "The formula $x^2 + y^2 + \\cos(\\alpha)$ is here.\n",
         &ss,
         &theme,
         &test_md_theme(),
@@ -18,13 +18,13 @@ fn inline_latex_renders_with_latex_style() {
 
     let latex_line = lines
         .iter()
-        .find(|line| line_plain_text(line).contains("x² + y²"))
+        .find(|line| line_plain_text(line).contains("x² + y² + cos(α)"))
         .expect("expected a line containing inline latex content");
 
     let latex_span = latex_line
         .spans
         .iter()
-        .find(|span| span.content.contains("x² + y²"))
+        .find(|span| span.content.contains("x² + y² + cos(α)"))
         .expect("expected a span with latex content");
 
     assert!(
@@ -36,8 +36,15 @@ fn inline_latex_renders_with_latex_style() {
 #[test]
 fn display_latex_renders_in_framed_block() {
     let (ss, theme) = test_assets();
-    let (lines, _, _, _) =
-        parse_markdown("$$E = mc^2$$\n", &ss, &theme, &test_md_theme(), false, true).into();
+    let (lines, _, _, _) = parse_markdown(
+        "$$E = mc^2 + \\sin(x)$$\n",
+        &ss,
+        &theme,
+        &test_md_theme(),
+        false,
+        true,
+    )
+    .into();
     let rendered = rendered_non_empty_lines(&lines);
 
     assert!(
@@ -45,7 +52,9 @@ fn display_latex_renders_in_framed_block() {
         "expected latex block header"
     );
     assert!(
-        rendered.iter().any(|line| line.contains("E = mc²")),
+        rendered
+            .iter()
+            .any(|line| line.contains("E = mc² + sin(x)")),
         "expected latex content"
     );
     assert!(
@@ -102,7 +111,7 @@ cccc & d & 0 & y \\
 fn display_bmatrix_uses_single_row_brackets() {
     let (ss, theme) = test_assets();
     let src = r"$$
-\begin{bmatrix} x & y \end{bmatrix}
+\begin{bmatrix} x & \sin(y) \end{bmatrix}
 $$
 ";
     let (lines, _, _, _) = parse_markdown(src, &ss, &theme, &test_md_theme(), false, true).into();
@@ -111,8 +120,12 @@ $$
     assert!(
         rendered
             .iter()
-            .any(|line| line.contains("[ x") && line.contains("y ]")),
+            .any(|line| line.contains("[ x") && line.contains("sin(y) ]")),
         "single-row matrix should use square brackets: {rendered:?}"
+    );
+    assert!(
+        rendered.iter().all(|line| !line.contains(r"\sin")),
+        "operator commands should render without antislashes: {rendered:?}"
     );
     assert!(
         rendered

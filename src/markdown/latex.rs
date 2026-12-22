@@ -1,10 +1,352 @@
 use std::{cell::Cell, panic, sync::Once};
 use unicode_width::UnicodeWidthStr;
 
+use super::width::{display_width, iter_cluster_widths};
+
+const BMATRIX_BEGIN: &str = r"\begin{bmatrix}";
+const BMATRIX_END: &str = r"\end{bmatrix}";
+
 pub(crate) fn to_unicode(text: &str) -> String {
     let preprocessed = strip_command_spaces(text);
     let converted = replace_or_keep(&preprocessed);
     postprocess(&converted)
+}
+
+pub(super) fn render_bmatrix(text: &str, max_width: usize) -> Option<String> {
+    let (prefix, body, suffix) = extract_bmatrix(text)?;
+    let rows = parse_bmatrix_rows(body)?;
+
+    let prefix = to_unicode(prefix.trim()).trim().to_string();
+    let suffix = to_unicode(suffix.trim()).trim().to_string();
+    if prefix.contains('\n') || suffix.contains('\n') {
+        return None;
+    }
+
+    let prefix_width = if prefix.is_empty() {
+        0
+    } else {
+        display_width(&prefix) + 1
+    };
+    let suffix_width = if suffix.is_empty() {
+        0
+    } else {
+        display_width(&suffix) + 1
+    };
+    let matrix_width = max_width.checked_sub(prefix_width + suffix_width)?;
+    let column_count = rows.first()?.len();
+    let cell_width = matrix_width.checked_sub(2 * display_width("⎡") + column_count + 1)?;
+    let layout = wrap_bmatrix_rows(&rows, cell_width)?;
+
+    render_wrapped_bmatrix(&prefix, &suffix, max_width, layout)
+}
+
+fn parse_bmatrix_rows(body: &str) -> Option<Vec<Vec<String>>> {
+    let mut raw_rows = split_matrix_parts(body.trim(), MatrixSeparator::Row)?;
+    while raw_rows.last().is_some_and(|row| row.trim().is_empty()) {
+        raw_rows.pop();
+    }
+    if raw_rows.is_empty() {
+        return None;
+    }
+
+    let mut rows = Vec::with_capacity(raw_rows.len());
+    for raw_row in raw_rows {
+        let raw_cells = split_matrix_parts(raw_row, MatrixSeparator::Cell)?;
+        rows.push(
+            raw_cells
+                .into_iter()
+                .map(|cell| to_unicode(cell.trim()))
+                .collect::<Vec<_>>(),
+        );
+    }
+
+    let column_count = rows.iter().map(Vec::len).max()?;
+    for row in &mut rows {
+        row.resize(column_count, String::new());
+    }
+    Some(rows)
+}
+
+struct BmatrixLayout {
+    column_widths: Vec<usize>,
+    rows: Vec<Vec<Vec<String>>>,
+}
+
+fn wrap_bmatrix_rows(rows: &[Vec<String>], cell_width: usize) -> Option<BmatrixLayout> {
+    let column_count = rows.first()?.len();
+    let natural_widths: Vec<usize> = (0..column_count)
+        .map(|column| {
+            rows.iter()
+                .map(|row| display_width(&row[column]))
+                .max()
+                .unwrap_or(0)
+        })
+        .collect();
+    let column_widths = allocate_column_widths(&natural_widths, cell_width)?;
+    let wrapped_rows: Vec<Vec<Vec<String>>> = rows
+        .iter()
+        .map(|row| {
+            row.iter()
+                .zip(&column_widths)
+                .map(|(cell, width)| wrap_matrix_cell(cell, *width))
+                .collect::<Option<Vec<_>>>()
+        })
+        .collect::<Option<_>>()?;
+    Some(BmatrixLayout {
+        column_widths,
+        rows: wrapped_rows,
+    })
+}
+
+fn render_wrapped_bmatrix(
+    prefix: &str,
+    suffix: &str,
+    max_width: usize,
+    layout: BmatrixLayout,
+) -> Option<String> {
+    let column_count = layout.column_widths.len();
+    let row_heights: Vec<usize> = layout
+        .rows
+        .iter()
+        .map(|row| row.iter().map(Vec::len).max().unwrap_or(1))
+        .collect();
+    let total_lines: usize = row_heights.iter().sum();
+    let indent_width = if prefix.is_empty() {
+        0
+    } else {
+        display_width(prefix) + 1
+    };
+    let indent = " ".repeat(indent_width);
+    let mut rendered = String::new();
+    let mut line_index = 0;
+
+    for (row_index, (row, height)) in layout.rows.iter().zip(&row_heights).enumerate() {
+        for cell_line in 0..*height {
+            if !rendered.is_empty() {
+                rendered.push('\n');
+            }
+            let line_start = rendered.len();
+            if row_index == 0 && cell_line == 0 {
+                rendered.push_str(prefix);
+                if !prefix.is_empty() {
+                    rendered.push(' ');
+                }
+            } else {
+                rendered.push_str(&indent);
+            }
+
+            let (left_bracket, right_bracket) = bmatrix_brackets(line_index, total_lines);
+            rendered.push_str(left_bracket);
+            rendered.push(' ');
+            for (column, (cell, width)) in row.iter().zip(&layout.column_widths).enumerate() {
+                let value = cell.get(cell_line).map_or("", String::as_str);
+                let padding = width.saturating_sub(display_width(value));
+                let left_padding = padding / 2;
+                rendered.push_str(&" ".repeat(left_padding));
+                rendered.push_str(value);
+                rendered.push_str(&" ".repeat(padding - left_padding));
+                if column + 1 < column_count {
+                    rendered.push(' ');
+                }
+            }
+            rendered.push(' ');
+            rendered.push_str(right_bracket);
+            if row_index + 1 == layout.rows.len() && cell_line + 1 == *height && !suffix.is_empty()
+            {
+                rendered.push(' ');
+                rendered.push_str(suffix);
+            }
+
+            if display_width(&rendered[line_start..]) > max_width {
+                return None;
+            }
+            line_index += 1;
+        }
+    }
+
+    Some(rendered)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MatrixSeparator {
+    Row,
+    Cell,
+}
+
+fn extract_bmatrix(text: &str) -> Option<(&str, &str, &str)> {
+    let start = text.find(BMATRIX_BEGIN)?;
+    let body_start = start + BMATRIX_BEGIN.len();
+    let remaining = &text[body_start..];
+    let end = find_bmatrix_end(remaining)?;
+    let suffix_start = end + BMATRIX_END.len();
+    let body = &remaining[..end];
+    let suffix = &remaining[suffix_start..];
+    if body.contains(BMATRIX_BEGIN) || suffix.contains(BMATRIX_BEGIN) {
+        return None;
+    }
+    Some((&text[..start], body, suffix))
+}
+
+fn find_bmatrix_end(text: &str) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let end = BMATRIX_END.as_bytes();
+    let mut depth = 0usize;
+    let mut i = 0;
+
+    while i < bytes.len() {
+        if depth == 0 && bytes[i..].starts_with(end) {
+            return Some(i);
+        }
+        if bytes[i] == b'\\' {
+            if bytes
+                .get(i + 1)
+                .is_some_and(|next| matches!(next, b'{' | b'}'))
+            {
+                i += 2;
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+        match bytes[i] {
+            b'{' => depth += 1,
+            b'}' if depth > 0 => depth -= 1,
+            b'}' => return None,
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+fn split_matrix_parts(input: &str, separator: MatrixSeparator) -> Option<Vec<&str>> {
+    let bytes = input.as_bytes();
+    let mut parts = Vec::new();
+    let mut depth = 0usize;
+    let mut start = 0;
+    let mut i = 0;
+
+    while i < bytes.len() {
+        if bytes[i] == b'\\' {
+            if bytes
+                .get(i + 1)
+                .is_some_and(|next| matches!(next, b'&' | b'{' | b'}'))
+            {
+                i += 2;
+                continue;
+            }
+            if separator == MatrixSeparator::Row && depth == 0 && bytes.get(i + 1) == Some(&b'\\') {
+                parts.push(&input[start..i]);
+                i += 2;
+                start = i;
+                continue;
+            }
+            i += 1;
+            continue;
+        }
+
+        match bytes[i] {
+            b'{' => depth += 1,
+            b'}' if depth > 0 => depth -= 1,
+            b'}' => return None,
+            b'&' if separator == MatrixSeparator::Cell && depth == 0 => {
+                parts.push(&input[start..i]);
+                i += 1;
+                start = i;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    if depth != 0 {
+        return None;
+    }
+    parts.push(&input[start..]);
+    Some(parts)
+}
+
+fn allocate_column_widths(natural_widths: &[usize], available_width: usize) -> Option<Vec<usize>> {
+    if natural_widths.is_empty() || natural_widths.len() > available_width {
+        return None;
+    }
+
+    let mut widths = vec![1; natural_widths.len()];
+    let mut remaining = available_width - widths.len();
+    while remaining > 0 {
+        let next = (0..natural_widths.len())
+            .filter(|&column| widths[column] < natural_widths[column])
+            .max_by_key(|&column| natural_widths[column] - widths[column]);
+        let Some(column) = next else {
+            break;
+        };
+        widths[column] += 1;
+        remaining -= 1;
+    }
+    Some(widths)
+}
+
+fn wrap_matrix_cell(text: &str, width: usize) -> Option<Vec<String>> {
+    if width == 0 {
+        return None;
+    }
+
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    let mut line_width = 0usize;
+    for word in text.split_whitespace() {
+        let word_width = display_width(word);
+        if word_width <= width {
+            let separator_width = usize::from(line_width > 0);
+            if line_width + separator_width + word_width > width {
+                lines.push(std::mem::take(&mut line));
+                line_width = 0;
+            }
+            if line_width > 0 {
+                line.push(' ');
+                line_width += 1;
+            }
+            line.push_str(word);
+            line_width += word_width;
+            continue;
+        }
+
+        if line_width > 0 {
+            lines.push(std::mem::take(&mut line));
+            line_width = 0;
+        }
+        for (cluster, cluster_width) in iter_cluster_widths(word) {
+            if cluster_width > width {
+                return None;
+            }
+            if line_width + cluster_width > width {
+                lines.push(std::mem::take(&mut line));
+                line_width = 0;
+            }
+            line.push_str(cluster);
+            line_width += cluster_width;
+        }
+        if line_width > 0 {
+            lines.push(std::mem::take(&mut line));
+            line_width = 0;
+        }
+    }
+    if line_width > 0 || lines.is_empty() {
+        lines.push(line);
+    }
+    Some(lines)
+}
+
+fn bmatrix_brackets(line: usize, total_lines: usize) -> (&'static str, &'static str) {
+    if total_lines == 1 {
+        ("[", "]")
+    } else if line == 0 {
+        ("⎡", "⎤")
+    } else if line + 1 == total_lines {
+        ("⎣", "⎦")
+    } else {
+        ("⎢", "⎥")
+    }
 }
 
 // unicodeit 0.2 panics on certain inputs (e.g. \not\\h)

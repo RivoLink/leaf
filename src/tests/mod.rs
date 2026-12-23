@@ -28,6 +28,7 @@ mod diff_view_rebuild;
 mod editor;
 mod file_fuzzy;
 mod file_picker;
+mod frame_pacing;
 mod history_picker;
 mod inline;
 mod link_mapping;

@@ -8,7 +8,7 @@ use std::{
     io::{self, IsTerminal, Read, Write},
     path::PathBuf,
 };
-use syntect::{highlighting::ThemeSet, parsing::SyntaxSet};
+use syntect::parsing::SyntaxSet;
 
 mod app;
 mod cli;
@@ -562,7 +562,7 @@ fn main() -> Result<()> {
 
     let ss_arc = std::sync::Arc::new(two_face::syntax::extra_newlines());
     let ss: &SyntaxSet = &ss_arc;
-    let ts = ThemeSet::load_defaults();
+    let ts = theme::load_syntax_themes();
     append_config_warning(
         &mut config_warning,
         validate_theme_syntax(&theme_selection, &ts),

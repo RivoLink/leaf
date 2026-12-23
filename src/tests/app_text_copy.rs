@@ -680,3 +680,26 @@ fn inline_chip_spaces_survive_paragraph_wrapping() {
     let range = app.copy_highlight().unwrap().0[0];
     assert_eq!(range.end_col - range.start_col, " cargo".len());
 }
+
+#[test]
+fn line_copy_works_with_reset_chip_backgrounds() {
+    let _guard = super::write_theme_test_state();
+    let original = crate::theme::current_theme_selection();
+    // Change only the chip backgrounds, so concurrent tests see little difference.
+    let custom = toml::from_str(
+        "[markdown]\ninline_code_bg = \"reset\"\nlatex_inline_bg = \"reset\"\nmark_bg = \"reset\"\n",
+    )
+    .unwrap();
+    let themes = std::collections::BTreeMap::from([("chips".to_string(), custom)]);
+    let selection = crate::theme::resolve_theme_selection("chips", &themes, None, None).unwrap();
+    crate::theme::set_theme_selection(selection);
+
+    let copied = copy_at(
+        "Run `cargo test` and ==check== it\n",
+        "cargo",
+        KeyModifiers::CONTROL,
+    );
+
+    crate::theme::set_theme_selection(original);
+    assert_eq!(copied, ["Run cargo test and check it"]);
+}

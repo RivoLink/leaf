@@ -19,7 +19,7 @@ pub(crate) use diff::{
 pub(crate) use diff::{build_diff_lines, build_split_lines};
 pub(crate) use diff::{
     build_diff_lines_with, build_split_lines_with, count_file_changes, display_text,
-    mode_change_label, resolve_file_syntax, syntect_to_color, BuiltDiffLines, BuiltSplitLines,
+    mode_change_label, resolve_file_syntax, BuiltDiffLines, BuiltSplitLines,
 };
 use ratatui::{
     buffer::CellWidth,

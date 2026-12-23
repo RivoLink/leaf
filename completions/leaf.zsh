@@ -10,7 +10,7 @@ _leaf() {
         '--version[Show version information and exit]'
         '-w[Watch file for changes and reload]'
         '--watch[Watch file for changes and reload]'
-        '--theme[Set color theme preset]:theme:(arctic forest ocean-dark solarized-dark)'
+        '--theme[Set color theme preset]:theme:(ansi arctic forest ocean-dark solarized-dark)'
         '-e[Set external editor]:editor:(nano vim vi nvim micro hx emacs jed code codium subl gedit kate mousepad zed xjed notepad notepad++)'
         '--editor[Set external editor]:editor:(nano vim vi nvim micro hx emacs jed code codium subl gedit kate mousepad zed xjed notepad notepad++)'
         '--inline[Render to stdout (no TUI)]:format:(ansi plain)'

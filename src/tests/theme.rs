@@ -3,7 +3,8 @@ use crate::app::{App, AppConfig};
 use crate::markdown::parse_markdown;
 use crate::theme::{
     current_syntect_theme, current_theme_preset, current_theme_selection, resolve_theme_selection,
-    set_theme_preset, set_theme_selection, theme_preset_index, validate_theme_syntax,
+    set_theme_preset, set_theme_selection, syntect_to_color, theme_preset_index,
+    validate_theme_syntax,
 };
 use crate::*;
 use ratatui::style::Color;
@@ -223,8 +224,9 @@ fn preset_themes_all_define_frame_fg() {
         let theme = crate::theme::theme_by_preset(preset);
 
         match theme.diff.frame_fg {
-            Color::Rgb(_, _, _) => {}
-            other => panic!("preset {preset:?} frame_fg is not an RGB color: {other:?}"),
+            Color::Rgb(..) => {}
+            Color::DarkGray if preset == ThemePreset::Ansi => {}
+            other => panic!("preset {preset:?} has an unexpected frame_fg: {other:?}"),
         }
     }
 }
@@ -490,4 +492,77 @@ fn resizing_during_theme_preview_reparses_original_theme_at_new_width() {
         Some("https://a.test")
     );
     set_theme_selection(original);
+}
+
+#[test]
+fn syntect_to_color_honours_the_alpha_convention() {
+    let color = |r, a| syntect::highlighting::Color { r, g: 2, b: 3, a };
+    assert_eq!(syntect_to_color(color(4, 0)), Color::Indexed(4));
+    assert_eq!(syntect_to_color(color(4, 1)), Color::Reset);
+    assert_eq!(syntect_to_color(color(4, 0xff)), Color::Rgb(4, 2, 3));
+}
+
+#[test]
+fn ansi_preset_parses_and_has_a_label() {
+    assert_eq!(parse_theme_preset("ansi"), Some(ThemePreset::Ansi));
+    assert_eq!(theme_preset_label(ThemePreset::Ansi), "ANSI");
+}
+
+#[test]
+fn ansi_preset_uses_only_terminal_colors() {
+    let theme = crate::theme::theme_by_preset(ThemePreset::Ansi);
+    let debug = format!("{theme:?}");
+    assert!(!debug.contains("Rgb("), "{debug}");
+    assert!(!debug.contains("Indexed("), "{debug}");
+}
+
+#[test]
+fn ansi_syntax_theme_highlights_with_palette_colors() {
+    let (ss, _) = test_assets();
+    let themes = super::test_theme_set();
+    let (lines, _, _, _) = parse_markdown(
+        "```rust\nfn main() { let s = \"hi\"; }\n```\n",
+        &ss,
+        &themes.themes["ansi"],
+        &crate::theme::theme_by_preset(ThemePreset::Ansi).markdown,
+        false,
+        true,
+    )
+    .into();
+    let colors: Vec<_> = lines
+        .iter()
+        .flat_map(|line| &line.spans)
+        .filter_map(|span| span.style.fg)
+        .collect();
+    assert!(colors.iter().any(|c| matches!(c, Color::Indexed(_))));
+    assert!(!colors.iter().any(|c| matches!(c, Color::Rgb(..))));
+}
+
+#[test]
+fn search_uses_attributes_when_backgrounds_are_reset() {
+    use ratatui::{
+        style::{Modifier, Style},
+        text::{Line, Span},
+    };
+    let theme = crate::theme::theme_by_preset(ThemePreset::Ansi).markdown;
+    let line = Line::from(Span::styled("one two", Style::default().fg(Color::Green)));
+
+    let found = crate::markdown::highlight_line(&line, &theme, "two");
+    assert_eq!(found.spans[0].content, "one ");
+    assert!(found.spans[0]
+        .style
+        .add_modifier
+        .contains(Modifier::UNDERLINED));
+    assert!(found.spans[1]
+        .style
+        .add_modifier
+        .contains(Modifier::REVERSED));
+    assert!(found.spans.iter().all(|span| span.style.bg.is_none()));
+
+    let only = crate::markdown::highlight_matches_only(&line, &theme, "two");
+    assert_eq!(only.spans[0].style, line.spans[0].style);
+    assert!(only.spans[1]
+        .style
+        .add_modifier
+        .contains(Modifier::REVERSED));
 }

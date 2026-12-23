@@ -1,6 +1,6 @@
 use crate::theme::MarkdownTheme;
 use ratatui::{
-    style::{Modifier, Style},
+    style::{Color, Modifier, Style},
     text::{Line, Span},
 };
 use std::ops::Range;
@@ -87,16 +87,22 @@ fn highlight_line_with_marker<'a>(
     }
 
     let line_bg = theme.search_highlight_bg;
-    let match_style_extra = if matches_only {
-        Style::default().bg(line_bg).add_modifier(Modifier::BOLD)
+    let match_bg = if matches_only {
+        line_bg
     } else {
-        Style::default()
-            .bg(theme.search_match_bg)
-            .add_modifier(Modifier::BOLD)
+        theme.search_match_bg
+    };
+    // A `reset` background can't mark anything, so use text attributes instead.
+    let match_style_extra = if match_bg == Color::Reset {
+        Style::default().add_modifier(Modifier::BOLD | Modifier::REVERSED)
+    } else {
+        Style::default().bg(match_bg).add_modifier(Modifier::BOLD)
     };
     let base_style_of = |span: &Span<'_>| {
         if matches_only {
             span.style
+        } else if line_bg == Color::Reset {
+            span.style.add_modifier(Modifier::UNDERLINED)
         } else {
             span.style.bg(line_bg)
         }

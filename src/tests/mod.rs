@@ -67,7 +67,7 @@ pub(super) static THEME_TEST_LOCK: RwLock<()> = RwLock::new(());
 
 static SYNTAX_SET: LazyLock<Arc<SyntaxSet>> =
     LazyLock::new(|| Arc::new(two_face::syntax::extra_newlines()));
-static THEME_SET: LazyLock<ThemeSet> = LazyLock::new(ThemeSet::load_defaults);
+static THEME_SET: LazyLock<ThemeSet> = LazyLock::new(crate::theme::load_syntax_themes);
 
 pub(super) fn test_syntax_set() -> Arc<SyntaxSet> {
     SYNTAX_SET.clone()

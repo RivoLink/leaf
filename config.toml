@@ -11,7 +11,8 @@
 # Command-line arguments always take priority over this file.
 
 # Color theme
-# Built-in themes: arctic, forest, ocean, solarized-dark
+# Built-in themes: ansi, arctic, forest, ocean, solarized-dark
+# "ansi" uses the terminal's own color palette.
 # Or set this to a custom theme file path.
 # Relative paths are resolved from this config file's directory.
 # Or set this to the name of a file in the themes folder next to this file,

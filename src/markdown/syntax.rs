@@ -8,11 +8,7 @@ use syntect::{
 use unicode_width::UnicodeWidthStr;
 
 use super::width::{display_width, expand_tabs};
-use ratatui::style::Color;
-
-pub(super) fn syntect_to_color(c: syntect::highlighting::Color) -> Color {
-    Color::Rgb(c.r, c.g, c.b)
-}
+use crate::theme::syntect_to_color;
 
 pub(crate) fn syntax_key(path: &std::path::Path) -> String {
     let name = path

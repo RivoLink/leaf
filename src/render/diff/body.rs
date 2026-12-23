@@ -1,6 +1,6 @@
 use crate::{
     diff::{DiffFile, HunkLine},
-    theme::DiffTheme,
+    theme::{syntect_to_color, DiffTheme},
 };
 use ratatui::{
     style::{Color, Modifier, Style},
@@ -17,6 +17,7 @@ pub(super) struct BodyLineStyle<'a> {
     pub(super) fg: Color,
     pub(super) bg: Option<Color>,
     pub(super) intra_bg: Option<Color>,
+    pub(super) sigil: char,
 }
 
 pub(super) fn build_body_line(
@@ -31,28 +32,27 @@ pub(super) fn build_body_line(
         fg,
         bg,
         intra_bg,
+        sigil,
     } = *style;
     let mut fallback_style = Style::default().fg(fg);
     if let Some(bg) = bg {
         fallback_style = fallback_style.bg(bg);
     }
 
-    let (sigil_char, sigil_style, sep_style) = if let Some(bg) = bg {
-        let (ch, style) = if bg == theme.add_bg {
-            ('+', Style::default().fg(theme.add_fg).bg(theme.add_bg))
-        } else if bg == theme.del_bg {
-            ('-', Style::default().fg(theme.del_fg).bg(theme.del_bg))
-        } else {
-            (' ', Style::default().bg(bg))
-        };
-        (ch, style, Style::default().bg(bg))
-    } else {
-        (' ', Style::default(), Style::default())
+    let mut sigil_style = match sigil {
+        '+' => Style::default().fg(theme.add_fg),
+        '-' => Style::default().fg(theme.del_fg),
+        _ => Style::default(),
     };
+    let mut sep_style = Style::default();
+    if let Some(bg) = bg {
+        sigil_style = sigil_style.bg(bg);
+        sep_style = sep_style.bg(bg);
+    }
     let border_style = Style::default().fg(theme.frame_fg);
     let mut spans: Vec<Span<'static>> = vec![
         Span::styled("│", border_style),
-        Span::styled(sigil_char.to_string(), sigil_style),
+        Span::styled(sigil.to_string(), sigil_style),
         Span::styled(" ", sep_style),
     ];
 
@@ -415,10 +415,6 @@ pub(super) fn char_diff_masks(a: &str, b: &str) -> Option<(Vec<bool>, Vec<bool>)
     Some((mask_a, mask_b))
 }
 
-pub(crate) fn syntect_to_color(c: syntect::highlighting::Color) -> Color {
-    Color::Rgb(c.r, c.g, c.b)
-}
-
 pub(crate) fn resolve_file_syntax<'a>(
     file: &DiffFile,
     ss: &'a SyntaxSet,
@@ -452,6 +448,15 @@ pub(crate) fn resolve_file_syntax<'a>(
         .and_then(|first| ss.find_syntax_by_first_line(first))
 }
 
+/// A `reset` background can't mark anything, so underline instead.
+pub(super) fn changed_style(style: Style, intra_bg: Color) -> Style {
+    if intra_bg == Color::Reset {
+        style.add_modifier(Modifier::UNDERLINED)
+    } else {
+        style.bg(intra_bg)
+    }
+}
+
 pub(super) fn apply_intra_mask(
     spans: Vec<Span<'static>>,
     mask: &[bool],
@@ -465,7 +470,7 @@ pub(super) fn apply_intra_mask(
             if common {
                 span.style
             } else {
-                span.style.bg(intra_bg)
+                changed_style(span.style, intra_bg)
             }
         };
         let chars = span.content.chars().count();
@@ -500,4 +505,39 @@ pub(super) fn apply_intra_mask(
         cursor += chars;
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::{theme_by_preset, ThemePreset};
+
+    #[test]
+    fn reset_backgrounds_keep_sigils_and_underline_changes() {
+        let theme = theme_by_preset(ThemePreset::Ansi).diff;
+        let ss = SyntaxSet::new();
+        let mask = vec![true, true, false, false];
+        for (sigil, bg, intra_bg) in [
+            ('+', theme.add_bg, theme.intra_add),
+            ('-', theme.del_bg, theme.intra_del),
+        ] {
+            let style = BodyLineStyle {
+                theme: &theme,
+                fg: theme.context_fg,
+                bg: Some(bg),
+                intra_bg: Some(intra_bg),
+                sigil,
+            };
+            let line = build_body_line(&style, "abcd", None, &ss, Some(&mask));
+            assert_eq!(line.spans[1].content, sigil.to_string());
+            let underlined: String = line
+                .spans
+                .iter()
+                .skip(3)
+                .filter(|span| span.style.add_modifier.contains(Modifier::UNDERLINED))
+                .map(|span| span.content.as_ref())
+                .collect();
+            assert_eq!(underlined, "cd");
+        }
+    }
 }

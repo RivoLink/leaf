@@ -293,7 +293,7 @@ leaf --config
 This opens the configuration file in your editor. If the file does not exist yet, **leaf** creates it with documented defaults.
 
 ```toml
-theme = "ocean"                     # arctic, forest, ocean, solarized-dark, or a custom file
+theme = "ocean"                     # ansi, arctic, forest, ocean, solarized-dark, or a custom file
 editor = "nano"                     # any editor in PATH
 watch = false                       # auto-reload when opening a file
 width = 80                          # maximum content width (min: 20, default: terminal width)
@@ -370,6 +370,16 @@ Browse and preview code files with fzf:
 ```bash
 find . -name '*.rs' | fzf --preview 'leaf --inline ansi {}'
 ```
+
+## Terminal Colors
+
+The `ansi` theme draws with your terminal's own 16-color palette and default background, code blocks included, so its appearance follows your terminal's color scheme.
+
+```bash
+leaf --theme ansi README.md
+```
+
+Custom themes can use the same code colors with `syntax = "ansi"`.
 
 ## Custom Themes
 

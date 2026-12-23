@@ -1,5 +1,5 @@
 def "nu-complete leaf themes" [] {
-  [arctic forest ocean-dark solarized-dark]
+  [ansi arctic forest ocean-dark solarized-dark]
 }
 
 def "nu-complete leaf editors" [] {

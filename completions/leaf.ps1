@@ -12,7 +12,7 @@ $global:LeafCompleter = {
 
     switch ($prev) {
         '--theme' {
-            @('arctic', 'forest', 'ocean-dark', 'solarized-dark') |
+            @('ansi', 'arctic', 'forest', 'ocean-dark', 'solarized-dark') |
                 Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
                     [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
                 }

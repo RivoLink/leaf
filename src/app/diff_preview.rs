@@ -251,7 +251,7 @@ fn compute_diff_flags(file: &DiffFile) -> (Vec<bool>, Vec<bool>) {
     (del_flags, add_flags)
 }
 
-use crate::render::{resolve_file_syntax, syntect_to_color};
+use crate::{render::resolve_file_syntax, theme::syntect_to_color};
 
 fn render_side(
     raw: &str,

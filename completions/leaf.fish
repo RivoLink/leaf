@@ -1,7 +1,7 @@
 complete -c leaf -s h -l help -d "Show help message and exit"
 complete -c leaf -s V -l version -d "Show version information and exit"
 complete -c leaf -s w -l watch -d "Watch file for changes and reload"
-complete -c leaf -l theme -x -a "arctic forest ocean-dark solarized-dark" -d "Set color theme preset"
+complete -c leaf -l theme -x -a "ansi arctic forest ocean-dark solarized-dark" -d "Set color theme preset"
 complete -c leaf -s e -l editor -x -a "nano vim vi nvim micro hx emacs jed code codium subl gedit kate mousepad zed xjed notepad notepad++" -d "Set external editor"
 complete -c leaf -l inline -x -a "ansi plain" -d "Render to stdout (no TUI)"
 complete -c leaf -s d -l diff -x -a "working cached staged" -d "View git diff (positional path restricts scope)"

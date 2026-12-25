@@ -253,6 +253,35 @@ fn wrapped_link_continuations_are_clickable_and_hover_together() {
 }
 
 #[test]
+fn preformatted_links_are_clickable_where_drawn() {
+    let _guard = lock_theme_test_state();
+    let source = "<pre>\n│   ├── AAAA 甲乙\t← <a href=\"https://b.test\">BBBB BBBB</a>/<a href=\"https://c.test\">CCCC</a> &amp; DDDD\n</pre>\n";
+    for width in [90u16, 40, 23] {
+        let mut app = app_for(source, 80);
+        sync_width(&mut app, width, 12);
+        let buffer = draw(&mut app, width, 12);
+        let mut cells = [0; 4];
+        for y in 0..11 {
+            for x in 0..width {
+                let (label, url) = match buffer[(x, y)].symbol() {
+                    "A" => (0, None),
+                    "B" => (1, Some("https://b.test")),
+                    "C" => (2, Some("https://c.test")),
+                    "D" => (3, None),
+                    _ => continue,
+                };
+                assert_eq!(destination(&app, x, y), url, "w={width} at {x},{y}");
+                cells[label] += 1;
+            }
+        }
+        assert_eq!(cells, [4, 8, 4, 4], "w={width}");
+        let label = format!("pre w={width}");
+        let (hits, ..) = assert_clicks_match_drawn_links(&mut app, width, 12, &label);
+        assert!(hits > 0, "{label}");
+    }
+}
+
+#[test]
 fn code_block_rows_follow_actual_heading_reflow() {
     let _guard = lock_theme_test_state();
     let (ss, _) = test_assets();

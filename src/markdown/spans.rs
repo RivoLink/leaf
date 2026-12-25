@@ -5,6 +5,7 @@ use ratatui::{
     text::Span,
 };
 
+use super::html::html_attribute;
 use super::latex;
 use super::links::{register_link, LinkId, LinkedSpan};
 use super::with_link_marker;
@@ -17,6 +18,7 @@ pub(super) struct InlineStyleState {
     pub(super) in_underline: u8,
     pub(super) in_small: u8,
     pub(super) link_id: Option<LinkId>,
+    html_link: bool,
 }
 
 impl InlineStyleState {
@@ -43,6 +45,18 @@ impl InlineStyleState {
         self.in_strike = 0;
         self.in_underline = 0;
         self.in_small = 0;
+        self.close_html_link();
+    }
+
+    pub(super) fn open_html_link(&mut self, link_id: LinkId) {
+        self.link_id = Some(link_id);
+        self.html_link = true;
+    }
+
+    pub(super) fn close_html_link(&mut self) {
+        if std::mem::take(&mut self.html_link) {
+            self.link_id = None;
+        }
     }
 }
 
@@ -72,6 +86,8 @@ pub(super) enum HtmlTagOutcome {
     Consumed,
     OpenStyleBuffer(HtmlBufferKind),
     CloseStyleBuffer(HtmlBufferKind),
+    OpenLink(String),
+    CloseLink,
     HardBreak,
     NotRecognized,
 }
@@ -85,6 +101,7 @@ pub(super) enum HtmlTagName {
     Small,
     Mark,
     Code,
+    Link,
     Br,
 }
 
@@ -103,6 +120,8 @@ fn classify_tag_name(name: &str) -> Option<HtmlTagName> {
         Some(HtmlTagName::Mark)
     } else if name.eq_ignore_ascii_case("code") {
         Some(HtmlTagName::Code)
+    } else if name.eq_ignore_ascii_case("a") {
+        Some(HtmlTagName::Link)
     } else if name.eq_ignore_ascii_case("br") {
         Some(HtmlTagName::Br)
     } else {
@@ -111,6 +130,11 @@ fn classify_tag_name(name: &str) -> Option<HtmlTagName> {
 }
 
 pub(super) fn normalize_html_tag(raw: &str) -> Option<(HtmlTagName, bool)> {
+    let (name, is_open) = html_tag_name(raw)?;
+    Some((classify_tag_name(name)?, is_open))
+}
+
+pub(super) fn html_tag_name(raw: &str) -> Option<(&str, bool)> {
     let s = raw.trim_start();
     if !s.starts_with('<') {
         return None;
@@ -123,13 +147,13 @@ pub(super) fn normalize_html_tag(raw: &str) -> Option<(HtmlTagName, bool)> {
     };
     let s = s.trim_end().trim_end_matches('/').trim_end();
     let end = s
-        .find(|c: char| !c.is_ascii_alphanumeric())
+        .find(|c: char| c.is_whitespace() || c == '/')
         .unwrap_or(s.len());
     let name = &s[..end];
     if name.is_empty() {
         return None;
     }
-    Some((classify_tag_name(name)?, is_open))
+    Some((name, is_open))
 }
 
 pub(super) fn handle_html_tag_event(
@@ -191,9 +215,20 @@ pub(super) fn handle_html_tag_event(
         (HtmlTagName::Code, false) => {
             return HtmlTagOutcome::CloseStyleBuffer(HtmlBufferKind::Code)
         }
+        (HtmlTagName::Link, _) => return html_link_outcome(raw, is_open),
         (HtmlTagName::Br, _) => return HtmlTagOutcome::HardBreak,
     }
     HtmlTagOutcome::Consumed
+}
+
+pub(super) fn html_link_outcome(raw: &str, is_open: bool) -> HtmlTagOutcome {
+    if !is_open {
+        return HtmlTagOutcome::CloseLink;
+    }
+    match html_attribute(raw, "href") {
+        Some(url) if !url.is_empty() => HtmlTagOutcome::OpenLink(url),
+        _ => HtmlTagOutcome::Consumed,
+    }
 }
 
 pub(super) fn inline_text_style(

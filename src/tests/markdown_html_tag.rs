@@ -1,5 +1,6 @@
+use super::common::app_helpers::parse_markdown_for_test;
 use super::{lock_theme_test_state, rendered_non_empty_lines, test_assets, test_md_theme};
-use crate::markdown::parse_markdown;
+use crate::markdown::{parse_markdown, LinkSpan};
 use crate::theme::{app_theme, MarkdownTheme};
 use ratatui::style::{Color, Modifier};
 
@@ -281,6 +282,13 @@ fn unclosed_html_tag_in_list_item_does_not_leak_into_next_paragraph() {
         !plain.style.add_modifier.contains(Modifier::BOLD),
         "paragraph after unclosed <b> in a list item must not be bold"
     );
+}
+
+#[test]
+fn unclosed_html_tag_in_definition_does_not_leak_into_next_paragraph() {
+    let lines = parse("Term\n: definition <b>bold\n\nplain\n");
+    let plain = find_span_containing(&lines, "plain").expect("missing plain span");
+    assert!(!plain.style.add_modifier.contains(Modifier::BOLD));
 }
 
 #[test]
@@ -702,4 +710,81 @@ fn small_html_tag_styles_table_body_and_preserves_header_and_link_colors() {
 
     assert!(find_span_containing(&lines, "<small>").is_none());
     assert!(find_span_containing(&lines, "</small>").is_none());
+}
+
+#[test]
+fn html_link_renders_like_a_markdown_link() {
+    let _guard = lock_theme_test_state();
+    let position = |link: &LinkSpan| (link.line_idx, link.start_col, link.end_col, link.link_id.0);
+    for template in [
+        "see LINK now",
+        "# Head LINK",
+        "- item LINK\n  - nested LINK LINK",
+        "> quote LINK",
+        "> [!NOTE] title LINK\n> body LINK",
+        "Term LINK\n: definition LINK",
+        "| LINK | b |\n|---|---|\n| c LINK | d |",
+        "**bold LINK** *it LINK*",
+        "<b>LINK</b> <mark>LINK</mark> <code>LINK</code>",
+        "soft LINK\nbreak LINK<br>hard LINK",
+        "note[^1]\n\n[^1]: text LINK",
+        "a long line that has to wrap somewhere near the end LINK LINK LINK LINK LINK LINK",
+    ] {
+        for label in ["docs", "two words", "**bold** `code`", "<i>it</i>"] {
+            let markdown = template.replace("LINK", &format!("[{label}](https://x.test/?a=1&b=2)"));
+            let html = template.replace(
+                "LINK",
+                &format!("<a class=\"x\" href=\"https://x.test/?a=1&amp;b=2\">{label}</a>"),
+            );
+            let expected = parse_markdown_for_test(&markdown, 60);
+            let actual = parse_markdown_for_test(&html, 60);
+            assert!(!expected.link_spans.is_empty(), "{markdown:?}");
+            assert_eq!(actual.lines, expected.lines, "{html:?}");
+            assert_eq!(actual.link_urls, expected.link_urls, "{html:?}");
+            assert_eq!(
+                actual.link_spans.iter().map(position).collect::<Vec<_>>(),
+                expected.link_spans.iter().map(position).collect::<Vec<_>>(),
+                "{html:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn unclosed_html_link_ends_with_its_block() {
+    for source in [
+        "<a href=\"https://x.test\">open\n\nplain\n",
+        "# <a href=\"https://x.test\">open\n\nplain\n",
+        "- <a href=\"https://x.test\">open\n- plain\n",
+        "Term\n: <a href=\"https://x.test\">open\n: plain\n\nplain\n",
+        "| <a href=\"https://x.test\">open | plain |\n|---|---|\n| plain | plain |\n",
+    ] {
+        let parsed = parse_markdown_for_test(source, 60);
+        assert_eq!(parsed.link_urls, ["https://x.test"], "{source:?}");
+        assert_eq!(parsed.link_spans.len(), 1, "{source:?}");
+        let link = &parsed.link_spans[0];
+        assert_eq!(link.end_col - link.start_col, "#open".len(), "{source:?}");
+    }
+}
+
+#[test]
+fn anchor_without_href_is_hidden_and_keeps_the_outer_link() {
+    for source in [
+        "[<a name=\"x\"></a>text](https://x.test) and <a id=y>plain</a> <a href=\"\">empty</a>",
+        "| [<a name=\"x\"></a>text](https://x.test) and <a id=y>plain</a> <a href>empty</a> |\n|---|",
+    ] {
+        let parsed = parse_markdown_for_test(source, 60);
+        let rendered = rendered_non_empty_lines(&parsed.lines).join("\n");
+        assert!(rendered.contains("#text and plain empty"), "{rendered}");
+        assert_eq!(parsed.link_urls, ["https://x.test"], "{source:?}");
+        let link = &parsed.link_spans[0];
+        assert_eq!(parsed.link_spans.len(), 1, "{source:?}");
+        assert_eq!(link.end_col - link.start_col, "#text".len(), "{source:?}");
+    }
+}
+
+#[test]
+fn custom_elements_are_not_mistaken_for_html_tags() {
+    let source = "use <a-button href=\"x\"> or <b-card> and <br-x>";
+    assert_eq!(rendered_non_empty_lines(&parse(source)), [source]);
 }

@@ -23,6 +23,7 @@ export extern "leaf" [
   --inline: string@"nu-complete leaf inline"
   --diff(-d): string@"nu-complete leaf diff"
   --width: int
+  --no-mouse
   --picker
   --fuzzy: string
   --history(-H): string@"nu-complete leaf history"

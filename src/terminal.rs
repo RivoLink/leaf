@@ -87,7 +87,7 @@ where
 }
 
 impl TerminalSession {
-    pub(crate) fn enter(stdout: &mut io::Stdout) -> Result<Self> {
+    pub(crate) fn enter(stdout: &mut io::Stdout, mouse_capture: bool) -> Result<Self> {
         enable_raw_mode()?;
         let mut session = Self {
             raw_enabled: true,
@@ -101,7 +101,10 @@ impl TerminalSession {
         execute!(stdout, EnterAlternateScreen)?;
         session.screen_enabled = true;
         session.alternate_screen_enabled = true;
-        execute!(stdout, EnableMouseCapture)?;
+        if mouse_capture {
+            execute!(stdout, EnableMouseCapture)?;
+        }
+        // Shift+M can turn capture on later, so always turn it off on exit.
         session.mouse_capture_enabled = true;
         Ok(session)
     }

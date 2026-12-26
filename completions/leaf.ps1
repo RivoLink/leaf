@@ -66,7 +66,7 @@ $global:LeafCompleter = {
 
     if ($wordToComplete -like '-*') {
         @('--help', '--version', '--watch', '--theme', '--editor', '--inline', '--diff',
-          '--width', '--picker', '--fuzzy', '--history', '--last', '--config', '--update', '--auto-complete',
+          '--width', '--picker', '--fuzzy', '--history', '--last', '--config', '--update', '--no-mouse', '--auto-complete',
           '-h', '-V', '-w', '-e', '-d', '-H', '-l') |
             Where-Object { $_ -like "$wordToComplete*" } | ForEach-Object {
                 [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterName', $_)

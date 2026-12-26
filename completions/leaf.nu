@@ -29,5 +29,6 @@ export extern "leaf" [
   --last(-l)
   --config: string@"nu-complete leaf config"
   --update
+  --no-mouse
   --auto-complete: string@"nu-complete leaf shells"
 ]

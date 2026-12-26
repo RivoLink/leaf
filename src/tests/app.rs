@@ -1000,3 +1000,47 @@ fn main_line_numbers_config_initializes_and_preserves_across_load_path() {
     let _ = fs::remove_file(path1);
     let _ = fs::remove_file(path2);
 }
+
+#[test]
+fn parse_cli_accepts_no_mouse() {
+    let args = vec![
+        "leaf".to_string(),
+        "--no-mouse".to_string(),
+        "-w".to_string(),
+        "README.md".to_string(),
+    ];
+    let options = parse_cli(&args).unwrap();
+
+    assert!(options.no_mouse);
+    assert!(options.watch);
+    assert_eq!(options.file_arg.as_deref(), Some("README.md"));
+    assert!(!parse_cli(&["leaf".to_string()]).unwrap().no_mouse);
+}
+
+#[test]
+fn parse_cli_rejects_update_with_no_mouse() {
+    let args = vec![
+        "leaf".to_string(),
+        "--update".to_string(),
+        "--no-mouse".to_string(),
+    ];
+
+    let err = parse_cli(&args).unwrap_err();
+    assert!(err.to_string().contains("--update must be used on its own"));
+}
+
+#[test]
+fn set_mouse_capture_off_then_toggle_back_on() {
+    let (ss, theme) = test_assets();
+    let (lines, toc, _, _) =
+        parse_markdown("body", &ss, &theme, &test_md_theme(), false, true).into();
+    let mut app = App::new(lines, toc, "test".to_string(), false, false, None, None);
+    app.hovered_link = Some((3, 0));
+    app.set_mouse_capture(false);
+    assert!(!app.is_mouse_capture_enabled());
+    assert_eq!(app.hovered_link, None);
+    app.set_mouse_capture(false);
+    assert!(!app.is_mouse_capture_enabled());
+    assert!(app.toggle_mouse_capture());
+    assert!(app.is_mouse_capture_enabled());
+}

@@ -176,6 +176,9 @@ leaf -e code TESTING.md
 # Cap the content width (min: 20)
 leaf --width 100 TESTING.md
 
+# Start with mouse capture off (Shift+M turns it back on)
+leaf --no-mouse -w TESTING.md
+
 # Stream Markdown from another CLI tool
 claude "explain Rust lifetimes" | leaf
 
@@ -449,7 +452,7 @@ leaf --theme rose-pine README.md
 - **Clickable links** : *`Ctrl+Click` to open, double-click to copy, keyboard focus with `x/X`*.
 - **Code block interactions** : *Focus and copy with `y/Y` / `c/C`, or double-click on a block*.
 - **Text copy** : *Double-click to copy a word, `Ctrl+Double-Click` to copy a line (or a code line in a block)*.
-- **Mouse capture** : *`Shift+M` to toggle mouse capture and let the terminal handle selection*.
+- **Mouse capture** : *Press `Shift+M` to toggle capture, or use `--no-mouse` so the terminal handles selection*.
 - **Navigation** : *TOC sidebar, active section tracking, heading jumps, and search*.
 - **Terminal UX** : *Theme picker, help popup, file path popup, mouse and keyboard support*.
 - **Custom themes** : *TOML theme files inheriting from built-in presets with color overrides*.

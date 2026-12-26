@@ -48,7 +48,15 @@ pub(crate) struct TerminalSession {
     screen_enabled: bool,
     synchronized_update: bool,
     alternate_screen_enabled: bool,
-    mouse_capture_enabled: bool,
+    mouse_capture_cleanup_needed: bool,
+}
+
+fn configure_mouse_capture<W: Write>(writer: &mut W, enabled: bool) -> io::Result<()> {
+    if enabled {
+        execute!(writer, EnableMouseCapture)
+    } else {
+        execute!(writer, DisableMouseCapture)
+    }
 }
 
 pub(crate) fn cleanup_terminal_state<F, G>(
@@ -87,22 +95,23 @@ where
 }
 
 impl TerminalSession {
-    pub(crate) fn enter(stdout: &mut io::Stdout) -> Result<Self> {
+    pub(crate) fn enter(stdout: &mut io::Stdout, mouse_capture: bool) -> Result<Self> {
         enable_raw_mode()?;
         let mut session = Self {
             raw_enabled: true,
             screen_enabled: false,
             synchronized_update: false,
             alternate_screen_enabled: false,
-            mouse_capture_enabled: false,
+            mouse_capture_cleanup_needed: false,
         };
         execute!(stdout, BeginSynchronizedUpdate)?;
         session.synchronized_update = true;
         execute!(stdout, EnterAlternateScreen)?;
         session.screen_enabled = true;
         session.alternate_screen_enabled = true;
-        execute!(stdout, EnableMouseCapture)?;
-        session.mouse_capture_enabled = true;
+        // Shift+M can turn capture on later, so always turn it off on exit.
+        session.mouse_capture_cleanup_needed = true;
+        configure_mouse_capture(stdout, mouse_capture)?;
         Ok(session)
     }
 
@@ -145,9 +154,9 @@ impl TerminalSession {
             execute!(terminal.backend_mut(), EndSynchronizedUpdate)?;
             self.synchronized_update = false;
         }
-        if self.mouse_capture_enabled {
+        if self.mouse_capture_cleanup_needed {
             execute!(terminal.backend_mut(), DisableMouseCapture)?;
-            self.mouse_capture_enabled = false;
+            self.mouse_capture_cleanup_needed = false;
         }
         let alternate_screen_enabled = self.alternate_screen_enabled;
         cleanup_terminal_state(
@@ -176,10 +185,10 @@ impl Drop for TerminalSession {
             let _ = execute!(stdout, EndSynchronizedUpdate);
             self.synchronized_update = false;
         }
-        if self.mouse_capture_enabled {
+        if self.mouse_capture_cleanup_needed {
             let mut stdout = io::stdout();
             let _ = execute!(stdout, DisableMouseCapture);
-            self.mouse_capture_enabled = false;
+            self.mouse_capture_cleanup_needed = false;
         }
         let alternate_screen_enabled = self.alternate_screen_enabled;
         let _ = cleanup_terminal_state(
@@ -219,6 +228,16 @@ mod tests {
     use super::*;
 
     const MAX: usize = 15;
+
+    #[test]
+    fn configure_mouse_capture_disables_existing_capture_when_disabled() {
+        let mut actual = Vec::new();
+        configure_mouse_capture(&mut actual, false).unwrap();
+
+        let mut expected = Vec::new();
+        execute!(expected, DisableMouseCapture).unwrap();
+        assert_eq!(actual, expected);
+    }
 
     #[test]
     fn format_tab_title_filename_short_unchanged() {

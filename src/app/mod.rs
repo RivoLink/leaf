@@ -661,6 +661,12 @@ impl App {
         self.mouse_capture
     }
 
+    pub(crate) fn set_mouse_capture(&mut self, enabled: bool) {
+        if self.mouse_capture != enabled {
+            self.toggle_mouse_capture();
+        }
+    }
+
     pub(crate) fn toggle_mouse_capture(&mut self) -> bool {
         self.mouse_capture = !self.mouse_capture;
         if !self.mouse_capture {

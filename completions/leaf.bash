@@ -35,7 +35,7 @@ _leaf() {
     esac
 
     if [[ "$cur" == -* ]]; then
-        COMPREPLY=($(compgen -W "--help --version --watch --theme --editor --inline --diff --width --picker --fuzzy --history --last --config --update --auto-complete -h -V -w -e -d -H -l" -- "$cur"))
+        COMPREPLY=($(compgen -W "--help --version --watch --theme --editor --inline --diff --width --picker --fuzzy --history --last --config --update --no-mouse --auto-complete -h -V -w -e -d -H -l" -- "$cur"))
         return
     fi
 

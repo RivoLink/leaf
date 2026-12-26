@@ -1,9 +1,24 @@
+use std::collections::VecDeque;
+
 use super::links::{emit_linked_line, LinkSpan, LinkedSpan};
 use super::width::{display_width, iter_cluster_widths, spans_width};
 use ratatui::{
     style::Style,
     text::{Line, Span},
 };
+
+#[derive(Clone, Copy)]
+struct PreformattedCluster<'a> {
+    span_index: usize,
+    text: &'a str,
+    width: usize,
+}
+
+impl PreformattedCluster<'_> {
+    fn is_whitespace(self) -> bool {
+        self.text.chars().all(char::is_whitespace)
+    }
+}
 
 pub(super) fn push_wrapped_prefixed_lines(
     lines: &mut Vec<Line<'static>>,
@@ -195,6 +210,123 @@ pub(super) fn push_wrapped_prefixed_lines(
 
     if body_started {
         emit_linked_line(lines, ranges, current_prefix);
+    }
+}
+
+pub(super) fn push_preformatted_line(
+    lines: &mut Vec<Line<'static>>,
+    ranges: &mut Vec<LinkSpan>,
+    body: &[LinkedSpan],
+    first_prefix: Vec<Span<'static>>,
+    continuation_prefix: Vec<Span<'static>>,
+    render_width: usize,
+) {
+    let max_width = render_width
+        .saturating_sub(spans_width(&first_prefix).max(spans_width(&continuation_prefix)))
+        .max(8);
+    let mut clusters = body
+        .iter()
+        .enumerate()
+        .flat_map(|(idx, linked)| {
+            iter_cluster_widths(&linked.span.content).map(move |(text, width)| {
+                PreformattedCluster {
+                    span_index: idx,
+                    text,
+                    width,
+                }
+            })
+        })
+        .peekable();
+    let mut pending = VecDeque::new();
+
+    let mut prefix = first_prefix;
+    let mut row_clusters = Vec::new();
+    loop {
+        row_clusters.clear();
+        let mut width = 0;
+        let mut overflow = None;
+        loop {
+            let cluster = pending.pop_front().or_else(|| clusters.next());
+            let Some(cluster) = cluster else {
+                break;
+            };
+            if row_clusters.is_empty() || width + cluster.width <= max_width {
+                width += cluster.width;
+                row_clusters.push(cluster);
+            } else {
+                overflow = Some(cluster);
+                break;
+            }
+        }
+        let has_more = overflow.is_some() || !pending.is_empty() || clusters.peek().is_some();
+        let text_start = row_clusters
+            .iter()
+            .position(|cluster| !cluster.is_whitespace())
+            .unwrap_or(row_clusters.len());
+        let space = if has_more {
+            if overflow.is_some_and(PreformattedCluster::is_whitespace) {
+                Some(row_clusters.len())
+            } else {
+                row_clusters
+                    .iter()
+                    .enumerate()
+                    .skip(text_start)
+                    .rev()
+                    .find_map(|(idx, cluster)| cluster.is_whitespace().then_some(idx))
+            }
+        } else {
+            None
+        };
+        let end = space.map_or(row_clusters.len(), |space| {
+            row_clusters[..space]
+                .iter()
+                .rposition(|cluster| !cluster.is_whitespace())
+                .map_or(text_start, |idx| idx + 1)
+        });
+
+        let mut row = unowned(prefix);
+        for group in row_clusters[..end].chunk_by(|a, b| a.span_index == b.span_index) {
+            let linked = &body[group[0].span_index];
+            let text: String = group.iter().map(|cluster| cluster.text).collect();
+            row.push(LinkedSpan::new(
+                Span::styled(text, linked.span.style),
+                linked.link_id,
+            ));
+        }
+        emit_linked_line(lines, ranges, row);
+
+        if !has_more {
+            return;
+        }
+        if let Some(space) = space {
+            let next_in_row =
+                (space + 1..row_clusters.len()).find(|&idx| !row_clusters[idx].is_whitespace());
+            let mut next_pending = VecDeque::new();
+            if let Some(next) = next_in_row {
+                next_pending.extend(row_clusters[next..].iter().copied());
+                if let Some(cluster) = overflow {
+                    next_pending.push_back(cluster);
+                }
+                next_pending.append(&mut pending);
+            } else {
+                let mut next = overflow;
+                while let Some(cluster) = next
+                    .take()
+                    .or_else(|| pending.pop_front())
+                    .or_else(|| clusters.next())
+                {
+                    if !cluster.is_whitespace() {
+                        next_pending.push_back(cluster);
+                        break;
+                    }
+                }
+                next_pending.append(&mut pending);
+            }
+            pending = next_pending;
+        } else if let Some(cluster) = overflow {
+            pending.push_front(cluster);
+        }
+        prefix = continuation_prefix.clone();
     }
 }
 

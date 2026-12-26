@@ -195,6 +195,30 @@ fn ctrl_or_alt_double_click_copies_the_whole_wrapped_line() {
 }
 
 #[test]
+fn ctrl_double_click_copies_a_preformatted_line() {
+    let _guard = lock_theme_test_state();
+    let source = "\
+<pre>
+├── <b>Core</b>   ← <a href=\"https://core.test\">core</a> &amp; more
+│   └── entry with enough words that it has to wrap onto a second row
+│
+</pre>
+";
+    assert_eq!(copy_at(source, "ore", KeyModifiers::NONE), ["Core"]);
+    assert_eq!(
+        copy_at(source, "more", KeyModifiers::CONTROL),
+        ["Core   ← core & more"]
+    );
+    for text in ["entry", "second"] {
+        assert_eq!(
+            copy_at(source, text, KeyModifiers::CONTROL),
+            ["entry with enough words that it has to wrap onto a second row"],
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn ctrl_double_click_copies_the_whole_soft_broken_paragraph() {
     let _guard = lock_theme_test_state();
     let source = "first line here\nsecond line here";

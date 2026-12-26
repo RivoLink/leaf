@@ -8,8 +8,8 @@ use ratatui::{
 use super::latex;
 use super::links::{emit_linked_line, register_link, LinkId, LinkSpan, LinkedSpan};
 use super::spans::{
-    append_html_style_text, normalize_html_tag, HtmlBufferKind, HtmlStyleBuffer, HtmlTagName,
-    HtmlTagOutcome,
+    append_html_style_text, html_link_outcome, normalize_html_tag, HtmlBufferKind, HtmlStyleBuffer,
+    HtmlTagName, HtmlTagOutcome,
 };
 use super::table_layout::{
     align_cell, cap_table_widths, fit_table_widths, fragments_display_width, min_table_cell_width,
@@ -102,6 +102,7 @@ pub(super) struct TableBuf {
     current_cell: Vec<CellFragment>,
     pub(super) in_header: bool,
     inline_style: CellInlineStyle,
+    html_link: bool,
     html_style_buffer: HtmlStyleBuffer,
     key_column: Option<usize>,
     fill_width: bool,
@@ -216,6 +217,16 @@ pub(super) fn handle_table_event(
                         tb.flush_html_style_buffer();
                     }
                 }
+                HtmlTagOutcome::OpenLink(url) => {
+                    tb.inline_style.link_id = Some(register_link(link_urls, &url));
+                    tb.html_link = true;
+                    tb.push_link_marker();
+                }
+                HtmlTagOutcome::CloseLink => {
+                    if std::mem::take(&mut tb.html_link) {
+                        tb.inline_style.link_id = None;
+                    }
+                }
                 HtmlTagOutcome::HardBreak => {
                     tb.flush_html_style_buffer();
                     tb.push_hard_break();
@@ -300,6 +311,7 @@ pub(super) fn handle_html_tag_event_cell(raw: &str, tb: &mut TableBuf) -> HtmlTa
         (HtmlTagName::Code, false) => {
             return HtmlTagOutcome::CloseStyleBuffer(HtmlBufferKind::Code)
         }
+        (HtmlTagName::Link, _) => return html_link_outcome(raw, is_open),
         (HtmlTagName::Br, _) => return HtmlTagOutcome::HardBreak,
     }
     HtmlTagOutcome::Consumed
@@ -315,6 +327,7 @@ impl TableBuf {
             current_cell: vec![],
             in_header: false,
             inline_style: CellInlineStyle::default(),
+            html_link: false,
             html_style_buffer: None,
             key_column: None,
             fill_width: false,
@@ -343,6 +356,7 @@ impl TableBuf {
                 current_cell: vec![],
                 in_header: false,
                 inline_style: style,
+                html_link: false,
                 html_style_buffer: None,
                 key_column: Some(0),
                 fill_width: true,
@@ -366,6 +380,7 @@ impl TableBuf {
                 current_cell: vec![],
                 in_header: false,
                 inline_style: style,
+                html_link: false,
                 html_style_buffer: None,
                 key_column: None,
                 fill_width: true,
@@ -482,6 +497,7 @@ impl TableBuf {
         }
         self.current_row.push(frags);
         self.inline_style = CellInlineStyle::default();
+        self.html_link = false;
     }
     fn end_row(&mut self) {
         let row = std::mem::take(&mut self.current_row);

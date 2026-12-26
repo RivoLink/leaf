@@ -4,6 +4,7 @@ mod fences;
 mod footnotes;
 mod frontmatter;
 mod highlight;
+mod html;
 mod latex;
 mod links;
 mod lists;
@@ -53,7 +54,8 @@ pub(crate) use callouts::is_callout_icon;
 use callouts::{callout_color, callout_icon, callout_title_style, CalloutTitle, TitleStep};
 use fences::normalize_code_fences;
 pub(crate) use footnotes::is_footnote_number;
-use links::{emit_linked_line, LinkedSpan};
+use html::{starts_with_pre, PreBlock};
+use links::{emit_linked_line, register_link, LinkedSpan};
 use lists::{
     definition_item_prefixes, end_item, end_list, flush_list_item_spans, list_item_prefix,
     start_item, start_list, ItemState, ListKind,
@@ -64,8 +66,8 @@ pub(crate) use lists::{
 use markers::push_custom_marker_spans;
 use spans::{
     append_html_style_text, handle_html_tag_event, handle_inline_style_event, inline_text_style,
-    normalize_html_tag, push_inline_code_span, push_inline_latex_span, push_mark_span,
-    HtmlBufferKind, HtmlStyleBuffer, HtmlTagName, HtmlTagOutcome, InlineStyleState,
+    normalize_html_tag, push_inline_code_span, push_inline_latex_span, push_link_marker,
+    push_mark_span, HtmlBufferKind, HtmlStyleBuffer, HtmlTagName, HtmlTagOutcome, InlineStyleState,
 };
 
 pub(crate) const DEFAULT_LINK_MARKER: &str = "#";
@@ -231,6 +233,43 @@ fn end_paragraph(
 }
 
 #[allow(clippy::too_many_arguments)]
+fn context_prefixes(
+    blockquote_depth: usize,
+    list_stack: &[ListKind],
+    item_stack: &mut [ItemState],
+    definition_lists: &mut [DefinitionListFrame],
+    bullet_symbols: &[String],
+    theme: &MarkdownTheme,
+    marker_colors: &[Option<Color>],
+) -> (Vec<Span<'static>>, Vec<Span<'static>>) {
+    if let Some(definition) = definition_lists
+        .last_mut()
+        .filter(|definition| definition.in_definition)
+    {
+        let marker_emitted = std::mem::replace(&mut definition.marker_emitted, true);
+        return definition_item_prefixes(
+            blockquote_depth,
+            list_stack,
+            item_stack,
+            bullet_symbols,
+            marker_emitted,
+            theme,
+            marker_colors,
+        );
+    }
+    let mut prefix = || {
+        list_item_prefix(
+            blockquote_depth,
+            list_stack,
+            item_stack,
+            theme,
+            marker_colors,
+        )
+    };
+    (prefix(), prefix())
+}
+
+#[allow(clippy::too_many_arguments)]
 fn flush_spans_in_context(
     lines: &mut Vec<Line<'static>>,
     ranges: &mut Vec<LinkSpan>,
@@ -247,41 +286,23 @@ fn flush_spans_in_context(
     if spans.is_empty() {
         return false;
     }
-    if let Some(definition) = definition_lists
-        .last_mut()
-        .filter(|definition| definition.in_definition)
-    {
-        let (first_prefix, continuation_prefix) = definition_item_prefixes(
-            blockquote_depth,
-            list_stack,
-            item_stack,
-            bullet_symbols,
-            definition.marker_emitted,
-            theme,
-            marker_colors,
-        );
-        wrapping::push_wrapped_prefixed_lines(
-            lines,
-            ranges,
-            spans,
-            first_prefix,
-            continuation_prefix,
-            render_width,
-        );
-        definition.marker_emitted = true;
-    } else {
-        flush_wrapped_spans(
-            lines,
-            ranges,
-            spans,
-            blockquote_depth,
-            list_stack,
-            item_stack,
-            render_width,
-            theme,
-            marker_colors,
-        );
-    }
+    let (first_prefix, continuation_prefix) = context_prefixes(
+        blockquote_depth,
+        list_stack,
+        item_stack,
+        definition_lists,
+        bullet_symbols,
+        theme,
+        marker_colors,
+    );
+    wrapping::push_wrapped_prefixed_lines(
+        lines,
+        ranges,
+        spans,
+        first_prefix,
+        continuation_prefix,
+        render_width,
+    );
     true
 }
 
@@ -605,6 +626,7 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
     let mut prev_event_end: usize = 0;
     let mut footnotes = footnotes::FootnotesBuf::default();
     let mut leading_br_html_block: Option<LeadingBrHtmlBlock> = None;
+    let mut pre_block: Option<PreBlock> = None;
 
     let normalized = normalize_code_fences(src);
     let line_starts = compute_line_starts(&normalized);
@@ -700,6 +722,13 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
         } else {
             blockquote_depth
         };
+        if let Some(block) = pre_block.as_mut() {
+            if let MdEvent::Html(text) | MdEvent::Text(text) = &ev {
+                block.push(text, state.current_src_line);
+                prev_event_end = range.end;
+                continue;
+            }
+        }
         if table.is_some()
             && handle_table_event(
                 &mut table,
@@ -1051,6 +1080,12 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                 last_block = LastBlock::Other;
             }
             MdEvent::End(TagEnd::DefinitionListDefinition) => {
+                close_inline_block(
+                    &mut html_style_buffer,
+                    &mut spans,
+                    &mut inline,
+                    theme_colors,
+                );
                 if flush_spans_in_context(
                     &mut lines,
                     &mut link_spans,
@@ -1190,6 +1225,11 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                             );
                         }
                     }
+                    HtmlTagOutcome::OpenLink(url) => {
+                        inline.open_html_link(register_link(&mut link_urls, &url));
+                        push_link_marker(&mut spans, theme_colors, inline, text_depth);
+                    }
+                    HtmlTagOutcome::CloseLink => inline.close_html_link(),
                     HtmlTagOutcome::HardBreak => {
                         flush_html_style_buffer(&mut html_style_buffer, &mut spans, theme_colors);
                         flush_spans_in_context(
@@ -1220,6 +1260,72 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                             &mut html_style_buffer,
                         );
                     }
+                }
+            }
+            MdEvent::Start(Tag::HtmlBlock) if starts_with_pre(&normalized[range.clone()]) => {
+                close_inline_block(
+                    &mut html_style_buffer,
+                    &mut spans,
+                    &mut inline,
+                    theme_colors,
+                );
+                wraps = flush_spans_in_context(
+                    &mut lines,
+                    &mut link_spans,
+                    &mut spans,
+                    blockquote_depth,
+                    &list_stack,
+                    &mut item_stack,
+                    &mut definition_lists,
+                    bullet_symbols,
+                    render_width,
+                    theme_colors,
+                    &blockquote_colors,
+                );
+                pre_block = Some(PreBlock::default());
+            }
+            MdEvent::End(TagEnd::HtmlBlock) => {
+                let pre_lines = pre_block
+                    .take()
+                    .map(|block| block.render(theme_colors, &mut link_urls))
+                    .unwrap_or_default();
+                if !pre_lines.is_empty() {
+                    for line in pre_lines {
+                        let (first_prefix, continuation_prefix) = context_prefixes(
+                            blockquote_depth,
+                            &list_stack,
+                            &mut item_stack,
+                            &mut definition_lists,
+                            bullet_symbols,
+                            theme_colors,
+                            &blockquote_colors,
+                        );
+                        wrapping::push_preformatted_line(
+                            &mut lines,
+                            &mut link_spans,
+                            &line.spans,
+                            first_prefix,
+                            continuation_prefix,
+                            render_width,
+                        );
+                        state.current_src_line = line.source_line;
+                        state.mark_line(lines.len());
+                    }
+                    end_paragraph(
+                        &mut lines,
+                        &mut link_spans,
+                        &mut spans,
+                        blockquote_depth,
+                        &list_stack,
+                        &mut item_stack,
+                        render_width,
+                        theme_colors,
+                        &blockquote_colors,
+                        &mut definition_lists,
+                        bullet_symbols,
+                        in_definition_title,
+                    );
+                    last_block = LastBlock::Other;
                 }
             }
             MdEvent::Html(raw) if !in_code => {
@@ -1561,6 +1667,13 @@ impl LineMapState {
     pub(super) fn mark_all_new(&mut self, to: usize) {
         while self.line_number_map.len() < to {
             self.push(true);
+        }
+    }
+
+    fn mark_line(&mut self, to: usize) {
+        let from = self.line_number_map.len();
+        for row in from..to {
+            self.push(row == from);
         }
     }
 

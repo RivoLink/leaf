@@ -363,12 +363,14 @@ fn parse_main_line_numbers_missing_defaults_to_none() {
 
 #[test]
 fn resolve_main_line_numbers_default_false() {
+    let _guard = super::write_theme_test_state();
     std::env::remove_var("LEAF_MAIN_LINE_NUMBERS");
     assert!(!test_resolve_main_line_numbers(None));
 }
 
 #[test]
 fn resolve_main_line_numbers_config_value() {
+    let _guard = super::write_theme_test_state();
     std::env::remove_var("LEAF_MAIN_LINE_NUMBERS");
     assert!(test_resolve_main_line_numbers(Some(true)));
     assert!(!test_resolve_main_line_numbers(Some(false)));
@@ -376,6 +378,7 @@ fn resolve_main_line_numbers_config_value() {
 
 #[test]
 fn resolve_main_line_numbers_env_var_override() {
+    let _guard = super::write_theme_test_state();
     std::env::set_var("LEAF_MAIN_LINE_NUMBERS", "1");
     assert!(test_resolve_main_line_numbers(Some(false)));
 

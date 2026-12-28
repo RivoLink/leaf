@@ -193,7 +193,7 @@ pub(crate) fn inner_content_area(area: Rect) -> Rect {
     }
 }
 
-fn apply_code_block_highlight(
+pub(crate) fn apply_code_block_highlight(
     visible_lines: &mut [ratatui::text::Line<'static>],
     block: &crate::markdown::CodeBlockInfo,
     scroll: usize,
@@ -205,7 +205,7 @@ fn apply_code_block_highlight(
     if start > end {
         return;
     }
-    let footer_line = block.rendered_end.saturating_sub(1);
+    let footer_line = block.rendered_end;
     let focus = theme.link_hover;
     for line_idx in start..=end {
         let vis_idx = line_idx - scroll;

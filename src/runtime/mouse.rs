@@ -2,7 +2,7 @@ use crate::{
     app::{App, AppMode, EditorFlash, PathKind},
     clipboard::copy_to_clipboard,
     config::SidebarPosition,
-    editor::{self, classify, open_in_editor, split_editor_cmd, EditorResult},
+    editor::{self, open_in_editor, EditorCommand, EditorResult},
     render::{inner_content_area, SCROLLBAR_WIDTH},
     terminal::TerminalSession,
 };
@@ -336,7 +336,8 @@ pub(super) fn handle_open_in_editor(
     let content_height = app.content_area.height as usize;
     let mid = (app.scroll() + content_height / 2).min(app.total().saturating_sub(1));
     let middle_source_line = app.source_line_at(mid);
-    let editor_cmd = editor::expand_editor_placeholders(e, middle_source_line, &filepath);
+    let editor_cmd = EditorCommand::from_template(e, middle_source_line, &filepath);
+    let fallback = editor::resolve_fallback_editor(e).map(EditorCommand::parse);
 
     let emulator = editor::detect_terminal_emulator();
 
@@ -347,9 +348,9 @@ pub(super) fn handle_open_in_editor(
         return Ok(());
     }
 
-    if let Some(fallback) = editor::resolve_fallback_editor(&editor_cmd) {
+    if let Some(fallback) = fallback {
         if let Some(flash) =
-            try_open_editor(fallback, &filepath, &emulator, terminal, app, ss, themes)?
+            try_open_editor(&fallback, &filepath, &emulator, terminal, app, ss, themes)?
         {
             app.set_editor_flash(flash);
         }
@@ -359,7 +360,7 @@ pub(super) fn handle_open_in_editor(
 }
 
 fn try_open_editor(
-    editor_cmd: &str,
+    editor_cmd: &EditorCommand,
     filepath: &std::path::Path,
     emulator: &editor::TerminalEmulator,
     terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
@@ -367,20 +368,18 @@ fn try_open_editor(
     ss: &SyntaxSet,
     themes: &ThemeSet,
 ) -> Result<Option<EditorFlash>> {
-    let kind = classify(editor_cmd);
-    match open_in_editor(editor_cmd, filepath, kind, emulator, app.tab_title_length()) {
+    match open_in_editor(editor_cmd, filepath, emulator, app.tab_title_length()) {
         Ok(EditorResult::Opened) => {
-            let name = editor::binary_name(editor_cmd).to_string();
+            let name = editor_cmd.binary_name().to_string();
             Ok(Some(EditorFlash::Opened(name)))
         }
         Ok(EditorResult::NeedsSameTerminal) => {
-            let (bin, args) = split_editor_cmd(editor_cmd);
             let mouse_capture = app.is_mouse_capture_enabled();
             let mut stdout = io::stdout();
             TerminalSession::suspend(&mut stdout, mouse_capture)?;
 
-            let status = std::process::Command::new(bin)
-                .args(&args)
+            let status = std::process::Command::new(&editor_cmd.bin)
+                .args(&editor_cmd.args)
                 .arg(filepath)
                 .status();
 
@@ -390,7 +389,7 @@ fn try_open_editor(
 
             match status {
                 Ok(s) if s.success() => {
-                    let name = editor::binary_name(editor_cmd).to_string();
+                    let name = editor_cmd.binary_name().to_string();
                     Ok(Some(EditorFlash::Opened(name)))
                 }
                 _ => Ok(None),

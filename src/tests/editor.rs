@@ -697,3 +697,34 @@ fn apple_terminal_tab_title_escapes_single_quote() {
         "single quote not escaped for shell (after AppleScript encoding): {script}"
     );
 }
+
+#[test]
+fn editor_command_keeps_a_hostile_path_as_one_argument() {
+    let path = Path::new("/tmp/a --cmd !touch pwned.md");
+    let cmd = crate::editor::EditorCommand::from_template("nvim +{$line} {$path}", 7, path);
+    assert_eq!(cmd.bin, "nvim");
+    assert_eq!(cmd.args, vec!["+7", "/tmp/a --cmd !touch pwned.md"]);
+}
+
+#[test]
+fn editor_command_fills_placeholders_inside_one_argument() {
+    let path = Path::new("/tmp/my notes.md");
+    let cmd = crate::editor::EditorCommand::from_template("code -g {$path}:{$line}", 3, path);
+    assert_eq!(cmd.args, vec!["-g", "/tmp/my notes.md:3"]);
+}
+
+#[test]
+fn editor_command_does_not_split_a_path_on_quotes() {
+    let path = Path::new("/tmp/it's \"x\" -n.md");
+    let cmd = crate::editor::EditorCommand::from_template("nano {$path}", 1, path);
+    assert_eq!(cmd.args, vec!["/tmp/it's \"x\" -n.md"]);
+}
+
+#[test]
+fn mac_tab_script_shell_quotes_the_file() {
+    let script = mac_tab_script("nano", "/tmp/a; touch pwned.md", "iTerm.app");
+    assert!(
+        script.contains("'nano' '/tmp/a; touch pwned.md'"),
+        "file must be one shell word: {script}"
+    );
+}

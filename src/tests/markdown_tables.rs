@@ -230,6 +230,50 @@ fn table_link_after_text_keeps_row_width() {
     );
 }
 
+fn table_column_widths(md: &str, width: usize) -> Vec<usize> {
+    let (ss, theme) = test_assets();
+    let (lines, _, _, _) =
+        parse_markdown_with_width(md, &ss, &theme, width, &test_md_theme(), false, true, true)
+            .into();
+    let rendered = rendered_non_empty_lines(&lines);
+    assert!(rendered.iter().all(|line| display_width(line) == width));
+    rendered[0]
+        .trim_matches(|c| c == '┌' || c == '┐')
+        .split('┬')
+        .map(|border| display_width(border) - 2)
+        .collect()
+}
+
+#[test]
+fn wide_table_keeps_short_columns_readable() {
+    let md = "| Installation | Architecture | Requirements | Contributors | Linux | macOS |\n|---|---|---|---|---|---|\n| yes | yes | yes | yes | yes | no |\n";
+    assert_eq!(table_column_widths(md, 61), [8, 8, 8, 8, 5, 5]);
+}
+
+#[test]
+fn table_columns_keep_minimum_widths_that_just_fit() {
+    let md = "| Installation | Architecture | Linux | macOS |\n|---|---|---|---|\n| yes | yes | yes | no |\n";
+    assert_eq!(table_column_widths(md, 47), [12, 12, 5, 5]);
+}
+
+#[test]
+fn overfull_table_preserves_short_column_minimums() {
+    let md = "| Installation | A | B | C |\n|---|---|---|---|\n| yes | a | b | c |\n";
+    assert_eq!(table_column_widths(md, 32), [7, 4, 4, 4]);
+}
+
+#[test]
+fn overfull_table_distributes_fractional_width_remainder() {
+    let md = "| Installation | Linux | macOS |\n|---|---|---|\n| yes | yes | yes |\n";
+    assert_eq!(table_column_widths(md, 20), [4, 3, 3]);
+}
+
+#[test]
+fn narrow_table_with_wide_chars_keeps_its_right_border() {
+    let md = "| 名称说明文字 | 名称说明文字 | 名称说明文字 | 名称说明文字 | 性能 |\n|---|---|---|---|---|\n| 一 | 二 | 三 | 四 | 能 |\n";
+    assert_eq!(table_column_widths(md, 60), [10, 10, 10, 10, 4]);
+}
+
 #[test]
 fn table_cell_with_vs16_emoji_fits_render_width() {
     let (ss, theme) = test_assets();

@@ -48,20 +48,35 @@ pub(super) fn fit_table_widths(
     let available = table_available_width(col_count, render_width);
     let min_total: usize = min_widths.iter().sum();
 
-    if min_total >= available {
-        let mut widths = vec![1; col_count];
-        let mut remaining = available.saturating_sub(col_count);
-        let mut order: Vec<usize> = (0..col_count).collect();
-        order.sort_by_key(|&idx| std::cmp::Reverse(min_widths[idx]));
-        for idx in order {
-            if remaining == 0 {
+    if min_total == available {
+        col_widths.copy_from_slice(min_widths);
+        return;
+    }
+
+    if min_total > available {
+        let mut sorted_min_widths = min_widths.to_vec();
+        sorted_min_widths.sort_unstable();
+
+        let mut remaining_width = available;
+        let mut active_columns = col_count;
+        for min_width in sorted_min_widths {
+            let shared_width = remaining_width / active_columns;
+            if min_width > shared_width {
                 break;
             }
-            let extra = (min_widths[idx].saturating_sub(1)).min(remaining);
-            widths[idx] += extra;
-            remaining -= extra;
+            remaining_width -= min_width;
+            active_columns -= 1;
         }
-        col_widths.copy_from_slice(&widths);
+
+        let base_width = remaining_width / active_columns;
+        let mut remainder = remaining_width % active_columns;
+        for (col_width, min_width) in col_widths.iter_mut().zip(min_widths) {
+            *col_width = (*min_width).min(base_width);
+            if *min_width > base_width && remainder > 0 {
+                *col_width += 1;
+                remainder -= 1;
+            }
+        }
         return;
     }
 

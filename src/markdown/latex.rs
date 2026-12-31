@@ -606,8 +606,58 @@ fn parse_frac(input: &str, start: usize) -> Option<(String, usize)> {
     let mut out = String::new();
     wrap_if_multi(&mut out, &num);
     out.push('/');
-    wrap_if_multi(&mut out, &den);
+    if is_single_factor(&den) {
+        out.push_str(&den);
+    } else {
+        out.push('(');
+        out.push_str(&den);
+        out.push(')');
+    }
+    // `1/2x` would read as 1/(2x), so keep the fraction together when a factor follows.
+    if input[end..].starts_with(|c: char| c.is_alphanumeric() || c == '(' || c == '\\') {
+        out = format!("({out})");
+    }
     Some((out, end))
+}
+
+/// Whether `s` can follow a `/` without parentheses: a number, one symbol with its
+/// scripts and accents (optionally led by `∂` or `Δ`), or an enclosed group.
+fn is_single_factor(s: &str) -> bool {
+    if s.chars().all(|c| c.is_ascii_digit() || c == '.') || is_enclosed(s) {
+        return true;
+    }
+    let mut chars = s
+        .strip_prefix(['∂', 'Δ'])
+        .filter(|rest| !rest.is_empty())
+        .unwrap_or(s)
+        .chars();
+    chars.next();
+    chars.all(|c| {
+        matches!(c,
+            '\'' | '′' | '²' | '³' | '¹' | 'ⁱ' | 'ᵢ' | 'ⱼ'
+            | '\u{0300}'..='\u{036F}' | '\u{20D0}'..='\u{20FF}'
+            | '\u{2070}'..='\u{209F}' | '\u{1D2C}'..='\u{1D6A}')
+    })
+}
+
+fn is_enclosed(s: &str) -> bool {
+    let Some(body) = s.strip_prefix('(').or_else(|| s.strip_prefix("√(")) else {
+        return false;
+    };
+    let mut depth = 1usize;
+    for (at, c) in body.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return at + 1 == body.len();
+                }
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 fn parse_binom(input: &str, start: usize) -> Option<(String, usize)> {

@@ -217,6 +217,21 @@ e & f & g & h
 }
 
 #[test]
+fn latex_fractions_keep_their_grouping() {
+    let (ss, theme) = test_assets();
+    let src = "$\\frac{a}{bc}$, $\\frac{1}{2}mv^2$, $\\frac{\\partial f}{\\partial x}$, $\\frac{1}{x^2}$\n";
+    let (lines, _, _, _) = parse_markdown(src, &ss, &theme, &test_md_theme(), false, true).into();
+    let rendered = rendered_non_empty_lines(&lines).join("\n");
+
+    for expected in ["a/(bc)", "(1/2)mv²", "∂f/∂x", "1/x²"] {
+        assert!(
+            rendered.contains(expected),
+            "missing {expected}: {rendered}"
+        );
+    }
+}
+
+#[test]
 fn bmatrix_in_list_keeps_the_list_prefix() {
     let (ss, theme) = test_assets();
     let src = r"- ```latex

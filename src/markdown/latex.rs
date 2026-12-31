@@ -13,7 +13,8 @@ const LATEX_OPERATOR_COMMANDS: &[&str] = &[
 
 pub(crate) fn to_unicode(text: &str) -> String {
     let operators_replaced = replace_operator_commands(text);
-    let preprocessed = strip_command_spaces(&operators_replaced);
+    let paired = mark_unmappable_script_pairs(&operators_replaced);
+    let preprocessed = strip_command_spaces(&paired);
     let converted = replace_or_keep(&preprocessed);
     postprocess(&converted)
 }
@@ -571,12 +572,10 @@ fn postprocess(input: &str) -> String {
             continue;
         }
 
-        if input[i..].starts_with('^') && i + 1 < input.len() {
-            let next = input[i + 1..].chars().next().unwrap();
-            if next != '{' {
-                i += 1;
-                continue;
-            }
+        if let Some((output, end)) = plain_script_at(input, i) {
+            result.push_str(&output);
+            i = end;
+            continue;
         }
 
         let ch = input[i..].chars().next().unwrap();
@@ -659,6 +658,89 @@ fn convert_script(input: &str, brace_start: usize, kind: ScriptKind) -> Option<(
         mapped.push(m);
     }
     Some((mapped, end))
+}
+
+// Stand-ins for `_` and `^` that neither unicodeit nor `postprocess` will map.
+const PLAIN_SUBSCRIPT: char = '\u{E000}';
+const PLAIN_SUPERSCRIPT: char = '\u{E001}';
+
+fn plain_script(marker: char, body: &str) -> String {
+    format!("{marker}({body})")
+}
+
+fn plain_script_at(input: &str, start: usize) -> Option<(String, usize)> {
+    let stand_in = input[start..].chars().next()?;
+    let marker = match stand_in {
+        PLAIN_SUBSCRIPT => '_',
+        PLAIN_SUPERSCRIPT => '^',
+        _ => return None,
+    };
+    let brace_start = start + stand_in.len_utf8() + 1;
+    let (group, end) = read_brace_group(input, brace_start)?;
+    Some((plain_script(marker, &postprocess(group)), end))
+}
+
+/// Returns the marker, argument and end of the `_x`, `^{..}` or `^\name` at `start`.
+fn script_argument(input: &str, start: usize) -> Option<(char, &str, usize)> {
+    let marker = input[start..].chars().next()?;
+    if !matches!(marker, '_' | '^') {
+        return None;
+    }
+    let at = start + 1;
+    let first = input[at..].chars().next()?;
+    match first {
+        '{' => {
+            let (group, end) = read_brace_group(input, at + 1)?;
+            Some((marker, group, end))
+        }
+        '\\' => {
+            let len = input[at + 1..]
+                .find(|c: char| !c.is_ascii_alphabetic())
+                .unwrap_or(input.len() - at - 1);
+            (len > 0).then(|| (marker, &input[at..at + 1 + len], at + 1 + len))
+        }
+        _ => {
+            let end = at + first.len_utf8();
+            Some((marker, &input[at..end], end))
+        }
+    }
+}
+
+/// Converts the script on its own to see whether its marker survives.
+fn has_script_form(marker: char, argument: &str) -> bool {
+    let script = strip_command_spaces(&format!("{marker}{{{argument}}}"));
+    !postprocess(&replace_or_keep(&script)).contains(marker)
+}
+
+/// Keeps both limits of `_a^b` in the same style when either has no Unicode form.
+fn mark_unmappable_script_pairs(input: &str) -> String {
+    let mut result = String::with_capacity(input.len());
+    let mut i = 0;
+
+    while i < input.len() {
+        let escaped = result.ends_with('\\');
+        if let Some((first, a, middle)) = script_argument(input, i).filter(|_| !escaped) {
+            if let Some((second, b, end)) = script_argument(input, middle) {
+                if first != second && !(has_script_form(first, a) && has_script_form(second, b)) {
+                    for (marker, argument) in [(first, a), (second, b)] {
+                        result.push(if marker == '_' {
+                            PLAIN_SUBSCRIPT
+                        } else {
+                            PLAIN_SUPERSCRIPT
+                        });
+                        result.push_str(&format!("{{{argument}}}"));
+                    }
+                    i = end;
+                    continue;
+                }
+            }
+        }
+        let ch = input[i..].chars().next().unwrap();
+        result.push(ch);
+        i += ch.len_utf8();
+    }
+
+    result
 }
 
 fn read_brace_group(input: &str, start: usize) -> Option<(&str, usize)> {

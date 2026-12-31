@@ -336,9 +336,24 @@ fn nested_script_fallback_keeps_both_markers() {
     assert!(
         rendered
             .iter()
-            .any(|line| line.contains("e^(iπ)") && line.contains("∫₀^(∞)")),
+            .any(|line| line.contains("e^(iπ)") && line.contains("∫_(0)^(∞)")),
         "fallback must not read as multiplication or function application, got {rendered:?}"
     );
+}
+
+#[test]
+fn latex_scripts_keep_markers_and_match_each_other() {
+    let (ss, theme) = test_assets();
+    let src = "$x^q$, $\\sum_{n=1}^{\\infty}$, $\\int^\\infty_0$, $x_{i}^{2}$, $a_{ij}^{(k)}$\n";
+    let (lines, _, _, _) = parse_markdown(src, &ss, &theme, &test_md_theme(), false, true).into();
+    let rendered = rendered_non_empty_lines(&lines).join("\n");
+
+    for expected in ["x^q", "∑_(n=1)^(∞)", "∫^(∞)_(0)", "xᵢ²", "aᵢⱼ⁽ᵏ⁾"] {
+        assert!(
+            rendered.contains(expected),
+            "missing {expected}: {rendered}"
+        );
+    }
 }
 
 #[test]

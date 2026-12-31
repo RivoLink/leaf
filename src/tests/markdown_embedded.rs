@@ -280,6 +280,21 @@ fn latex_that_breaks_unicodeit_keeps_raw_text() {
 }
 
 #[test]
+fn latex_spacing_is_single_and_preserved_around_operators() {
+    let (ss, theme) = test_assets();
+    let src = "$f \\, dx$, $a\\!b$, $\\nabla \\times E$, $\\alpha \\leq \\beta$\n";
+    let (lines, _, _, _) = parse_markdown(src, &ss, &theme, &test_md_theme(), false, true).into();
+    let rendered = rendered_non_empty_lines(&lines).join("\n");
+
+    for expected in ["f dx", "ab", "∇ × E", "α ≤ β"] {
+        assert!(
+            rendered.contains(expected),
+            "missing {expected}: {rendered}"
+        );
+    }
+}
+
+#[test]
 fn superscript_fallback_keeps_caret() {
     let (ss, theme) = test_assets();
     let (lines, _, _, _) = parse_markdown(

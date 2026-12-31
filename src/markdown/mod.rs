@@ -6,6 +6,7 @@ mod frontmatter;
 mod highlight;
 mod html;
 mod latex;
+mod latex_layout;
 mod links;
 mod lists;
 mod markers;

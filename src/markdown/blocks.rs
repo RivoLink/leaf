@@ -7,6 +7,7 @@ use syntect::{highlighting::Theme, parsing::SyntaxSet};
 use unicode_width::UnicodeWidthStr;
 
 use super::latex;
+use super::latex_layout;
 use super::links::{emit_linked_line, LinkSpan, LinkedSpan};
 use super::lists::{list_item_prefix, ItemState, ListKind};
 use super::mermaid;
@@ -519,7 +520,15 @@ pub(super) fn push_latex_block_lines(
         };
         let content_width = max_inner_width.saturating_sub(gutter_width + 1);
         let Some(matrix) = latex::render_bmatrix(content, content_width) else {
-            break latex::to_unicode(content);
+            let Some(stacked) = latex_layout::render(content, content_width) else {
+                break latex::to_unicode(content);
+            };
+            let required_digit_width = stacked.lines().count().to_string().len();
+            if !ctx.code_line_numbers || required_digit_width == digit_width {
+                break stacked;
+            }
+            digit_width = required_digit_width;
+            continue;
         };
         let required_digit_width = matrix.lines().count().max(1).to_string().len();
         if !ctx.code_line_numbers || required_digit_width == digit_width {

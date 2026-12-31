@@ -583,7 +583,7 @@ Contributions are welcome. Feel free to open an issue or submit a pull request.
 
 See the [CONTRIBUTING.md](CONTRIBUTING.md) file for details.
 
-If you like **leaf**, consider giving the project a star ⭐
+If you like [leaf](https://github.com/RivoLink/leaf), consider giving the project a star ⭐
 
 ## License
 

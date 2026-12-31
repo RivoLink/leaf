@@ -192,6 +192,22 @@ fn bmatrix_wraps_cells_without_exceeding_viewport_width() {
 }
 
 #[test]
+fn latex_named_commands_are_not_shown_raw_or_garbled() {
+    let (ss, theme) = test_assets();
+    let src = "$\\det A, \\inf S, \\Pr(X), a \\qquad b, \\dfrac{1}{2}$\n";
+    let (lines, _, _, _) = parse_markdown(src, &ss, &theme, &test_md_theme(), false, true).into();
+    let rendered = rendered_non_empty_lines(&lines).join("\n");
+
+    for expected in ["det A", "inf S", "Pr(X)", "1/2"] {
+        assert!(
+            rendered.contains(expected),
+            "missing {expected}: {rendered}"
+        );
+    }
+    assert!(!rendered.contains('\\'), "raw command left: {rendered}");
+}
+
+#[test]
 fn bmatrix_falls_back_to_source_when_the_grid_cannot_fit() {
     let (ss, theme) = test_assets();
     let src = r"```latex

@@ -621,6 +621,8 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
     let mut in_definition_title = false;
     let mut table: Option<TableBuf> = None;
     let mut last_block = LastBlock::Other;
+    // Line count just after the latest display math block and its gap.
+    let mut display_math_end: Option<usize> = None;
     let mut blockquote_colors: Vec<Option<Color>> = Vec::new();
     let mut callout_title: Option<CalloutTitle> = None;
     let mut prev_event_end: usize = 0;
@@ -799,22 +801,25 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                     &mut inline,
                     theme_colors,
                 );
-                end_paragraph(
-                    &mut lines,
-                    &mut link_spans,
-                    &mut spans,
-                    blockquote_depth,
-                    &list_stack,
-                    &mut item_stack,
-                    render_width,
-                    theme_colors,
-                    &blockquote_colors,
-                    &mut definition_lists,
-                    bullet_symbols,
-                    in_definition_title,
-                );
+                // A paragraph ending in display math already has its gap.
+                if !(spans.is_empty() && display_math_end == Some(lines.len())) {
+                    end_paragraph(
+                        &mut lines,
+                        &mut link_spans,
+                        &mut spans,
+                        blockquote_depth,
+                        &list_stack,
+                        &mut item_stack,
+                        render_width,
+                        theme_colors,
+                        &blockquote_colors,
+                        &mut definition_lists,
+                        bullet_symbols,
+                        in_definition_title,
+                    );
+                    last_block = LastBlock::Paragraph;
+                }
                 wraps = true;
-                last_block = LastBlock::Paragraph;
             }
             MdEvent::Start(Tag::CodeBlock(kind)) => {
                 if flush_spans_in_context(
@@ -1487,6 +1492,7 @@ pub(crate) fn parse_markdown_with_width_and_bullets(
                     );
                 }
                 lines.push(Line::from(""));
+                display_math_end = Some(lines.len());
                 wraps = true;
                 last_block = LastBlock::Other;
             }

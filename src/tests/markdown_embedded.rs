@@ -238,6 +238,28 @@ fn bmatrix_in_list_keeps_the_list_prefix() {
 }
 
 #[test]
+fn display_aligned_environment_lines_up_relations() {
+    let (ss, theme) = test_assets();
+    let src = "$$\n\\begin{aligned} f(x) &= a \\\\ &= b \\end{aligned}\n$$\n";
+    let (lines, _, _, _) = parse_markdown(src, &ss, &theme, &test_md_theme(), false, true).into();
+    let rendered = rendered_non_empty_lines(&lines);
+    let columns: Vec<usize> = rendered
+        .iter()
+        .filter_map(|line| line.find('=').map(|at| display_width(&line[..at])))
+        .collect();
+
+    assert_eq!(columns.len(), 2, "expected two rows: {rendered:?}");
+    assert_eq!(
+        columns[0], columns[1],
+        "relations should line up: {rendered:?}"
+    );
+    assert!(
+        rendered.iter().all(|line| !line.contains("aligned")),
+        "environment markers should not be shown: {rendered:?}"
+    );
+}
+
+#[test]
 fn inline_latex_is_searchable() {
     let (ss, theme) = test_assets();
     let (lines, _, _, _) = parse_markdown(

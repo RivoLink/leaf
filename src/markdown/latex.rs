@@ -506,6 +506,16 @@ fn postprocess(input: &str) -> String {
             }
         }
 
+        if input[i..].starts_with("\\begin{") {
+            let last_line = result.rsplit('\n').next().unwrap_or(&result);
+            let pad = UnicodeWidthStr::width(last_line);
+            if let Some((output, end)) = render_aligned(input, i, pad) {
+                result.push_str(&output);
+                i = end;
+                continue;
+            }
+        }
+
         if input[i..].starts_with("\\begin{cases}") {
             let after = i + 13;
             if let Some(rel) = input[after..].find("\\end{cases}") {
@@ -585,6 +595,74 @@ fn postprocess(input: &str) -> String {
     }
 
     result
+}
+
+const ALIGNED_ENVIRONMENTS: &[&str] = &["aligned", "align", "align*", "split", "gathered"];
+
+/// Lays out `&`-aligned rows: columns alternate between right and left alignment.
+fn render_aligned(input: &str, start: usize, indent: usize) -> Option<(String, usize)> {
+    let (name, body_start) = read_brace_group(input, start + r"\begin{".len())?;
+    if !ALIGNED_ENVIRONMENTS.contains(&name) {
+        return None;
+    }
+    let end_tag = format!("\\end{{{name}}}");
+    let body_len = input[body_start..].find(&end_tag)?;
+    let body = &input[body_start..body_start + body_len];
+    if body.contains(r"\begin{") {
+        return None;
+    }
+
+    let mut rows = Vec::new();
+    for row in split_matrix_parts(body, MatrixSeparator::Row)? {
+        if row.trim().is_empty() {
+            continue;
+        }
+        let cells = split_matrix_parts(row, MatrixSeparator::Cell)?;
+        rows.push(
+            cells
+                .iter()
+                .map(|cell| postprocess(cell.trim()))
+                .collect::<Vec<_>>(),
+        );
+    }
+
+    let column_count = rows.iter().map(Vec::len).max()?;
+    let widths: Vec<usize> = (0..column_count)
+        .map(|column| {
+            rows.iter()
+                .filter_map(|row| row.get(column))
+                .map(|cell| display_width(cell))
+                .max()
+                .unwrap_or(0)
+        })
+        .collect();
+
+    let mut out = String::new();
+    for (row_index, row) in rows.iter().enumerate() {
+        let mut line = String::new();
+        for (column, width) in widths.iter().enumerate() {
+            let cell = row.get(column).map_or("", String::as_str);
+            let padding = " ".repeat(width - display_width(cell));
+            if column > 0 && *width > 0 {
+                line.push_str(if column % 2 == 0 { "  " } else { " " });
+            }
+            // A single column (`gathered`) has no alignment point to pad towards.
+            if column % 2 == 0 && column_count > 1 {
+                line.push_str(&padding);
+                line.push_str(cell);
+            } else {
+                line.push_str(cell);
+                line.push_str(&padding);
+            }
+        }
+        if row_index > 0 {
+            out.push('\n');
+            out.push_str(&" ".repeat(indent));
+        }
+        out.push_str(line.trim_end());
+    }
+
+    Some((out, body_start + body_len + end_tag.len()))
 }
 
 fn parse_two_groups(

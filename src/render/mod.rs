@@ -1,4 +1,6 @@
 mod content;
+#[cfg(test)]
+pub(crate) use content::apply_code_block_highlight;
 mod diff;
 mod diff_tree;
 mod popup;

@@ -46,6 +46,7 @@ mod page_scroll;
 mod path_rendering;
 mod picker_width;
 mod render;
+mod render_code_block_highlight;
 mod render_file_frame;
 mod render_frame;
 mod render_gutter;

@@ -108,6 +108,30 @@ cccc & d & 0 & y \\
 }
 
 #[test]
+fn display_matrix_environments_use_their_delimiters() {
+    let (ss, theme) = test_assets();
+    for (name, top, bottom) in [
+        ("pmatrix", "⎛ a b ⎞", "⎝ c d ⎠"),
+        ("Bmatrix", "⎧ a b ⎫", "⎩ c d ⎭"),
+        ("vmatrix", "│ a b │", "│ c d │"),
+        ("Vmatrix", "‖ a b ‖", "‖ c d ‖"),
+        ("matrix", "a b", "c d"),
+    ] {
+        let src = format!("$$\n\\begin{{{name}}} a & b \\\\ c & d \\end{{{name}}}\n$$\n");
+        let (lines, _, _, _) =
+            parse_markdown(&src, &ss, &theme, &test_md_theme(), false, true).into();
+        let rendered = rendered_non_empty_lines(&lines);
+
+        for expected in [top, bottom] {
+            assert!(
+                rendered.iter().any(|line| line.contains(expected)),
+                "{name} should render {expected}: {rendered:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn display_bmatrix_uses_single_row_brackets() {
     let (ss, theme) = test_assets();
     let src = r"$$

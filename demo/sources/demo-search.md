@@ -8,4 +8,8 @@ Find anything — full-text search with visual highlighting.
 
 The status bar shows the match counter (e.g. "3/7") as you navigate between results.
 
+## Keys
 
+- `/` or `Ctrl+F`: search
+- `n` and `Shift+N`: next and previous match
+- `Esc`: clear the search

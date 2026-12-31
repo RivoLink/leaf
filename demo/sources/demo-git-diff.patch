@@ -1,0 +1,26 @@
+diff --git a/src/greet.rs b/src/greet.rs
+index 3b18e51..a0c4d2f 100644
+--- a/src/greet.rs
++++ b/src/greet.rs
+@@ -1,7 +1,8 @@
+ /// Say hello in the terminal.
+-pub fn greet(name: &str) {
+-    println!("Hello, {}", name);
++pub fn greet(name: &str) -> String {
++    let name = name.trim();
++    format!("Hello, {name}!")
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+diff --git a/src/main.rs b/src/main.rs
+index 8f2c1aa..5d9e7b3 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -3,5 +3,5 @@ mod greet;
+ fn main() {
+     let name = std::env::args().nth(1);
+     let name = name.unwrap_or("leaf".into());
+-    greet::greet(&name);
++    println!("{}", greet::greet(&name));
+ }

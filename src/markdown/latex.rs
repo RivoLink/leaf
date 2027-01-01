@@ -8,8 +8,12 @@ const BMATRIX_END: &str = r"\end{bmatrix}";
 const LATEX_OPERATOR_COMMANDS: &[&str] = &[
     "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "arccot", "arcsec",
     "arccsc", "sinh", "cosh", "tanh", "coth", "sech", "csch", "log", "ln", "exp", "lim", "min",
-    "max",
+    "max", "det", "gcd", "sup", "inf", "arg", "dim", "ker", "deg", "hom", "Pr", "liminf", "limsup",
 ];
+
+// Commands rewritten before unicodeit sees them.
+const LATEX_ALIASES: &[(&str, &str)] =
+    &[("qquad", "    "), ("dfrac", r"\frac"), ("tfrac", r"\frac")];
 
 pub(crate) fn to_unicode(text: &str) -> String {
     let operators_replaced = replace_operator_commands(text);
@@ -461,6 +465,12 @@ fn replace_operator_commands(input: &str) -> String {
             continue;
         }
 
+        if let Some((replacement, end)) = alias_command_at(input, i) {
+            result.push_str(replacement);
+            i = end;
+            continue;
+        }
+
         if let Some((operator, end)) = operator_command_at(input, i) {
             result.push_str(operator);
             i = end;
@@ -475,7 +485,22 @@ fn replace_operator_commands(input: &str) -> String {
     result
 }
 
+fn alias_command_at(input: &str, start: usize) -> Option<(&'static str, usize)> {
+    let (command, end) = command_at(input, start)?;
+    LATEX_ALIASES
+        .iter()
+        .find(|(name, _)| *name == command)
+        .map(|(_, replacement)| (*replacement, end))
+}
+
 fn operator_command_at(input: &str, start: usize) -> Option<(&str, usize)> {
+    let (command, end) = command_at(input, start)?;
+    LATEX_OPERATOR_COMMANDS
+        .contains(&command)
+        .then_some((command, end))
+}
+
+fn command_at(input: &str, start: usize) -> Option<(&str, usize)> {
     if !input[start..].starts_with('\\') {
         return None;
     }
@@ -484,12 +509,7 @@ fn operator_command_at(input: &str, start: usize) -> Option<(&str, usize)> {
     let command_end = input[command_start..]
         .find(|character: char| !character.is_ascii_alphabetic())
         .map_or(input.len(), |offset| command_start + offset);
-    let command = &input[command_start..command_end];
-    if !LATEX_OPERATOR_COMMANDS.contains(&command) {
-        return None;
-    }
-
-    Some((command, command_end))
+    Some((&input[command_start..command_end], command_end))
 }
 
 fn postprocess(input: &str) -> String {

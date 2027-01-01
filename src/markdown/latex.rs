@@ -13,7 +13,8 @@ const LATEX_OPERATOR_COMMANDS: &[&str] = &[
 
 pub(crate) fn to_unicode(text: &str) -> String {
     let operators_replaced = replace_operator_commands(text);
-    let preprocessed = strip_command_spaces(&operators_replaced);
+    let spaced = normalize_spacing_commands(&operators_replaced);
+    let preprocessed = strip_command_spaces(&spaced);
     let converted = replace_or_keep(&preprocessed);
     postprocess(&converted)
 }
@@ -420,14 +421,8 @@ fn strip_command_spaces(input: &str) -> String {
             i = cmd_end;
             if i < len && chars[i] == ' ' {
                 let next = chars.get(i + 1).copied().unwrap_or(' ');
-                let is_binop = cmd == ['c', 'd', 'o', 't']
-                    || cmd == ['t', 'i', 'm', 'e', 's']
-                    || cmd == ['d', 'i', 'v']
-                    || cmd == ['p', 'm']
-                    || cmd == ['m', 'p']
-                    || cmd == ['i', 'n']
-                    || cmd == ['c', 'a', 'p']
-                    || cmd == ['c', 'u', 'p'];
+                // Operators and relations keep the space on either side of them.
+                let is_binop = is_spaced_operator(cmd) || starts_spaced_operator(&chars[i + 1..]);
                 if !is_binop && (next.is_ascii_alphabetic() || next == '\\' || next == '{') {
                     i += 1;
                 }
@@ -436,6 +431,90 @@ fn strip_command_spaces(input: &str) -> String {
         }
         result.push(chars[i]);
         i += 1;
+    }
+
+    result
+}
+
+const LATEX_SPACED_OPERATORS: &[&str] = &[
+    "cdot",
+    "times",
+    "div",
+    "pm",
+    "mp",
+    "cap",
+    "cup",
+    "setminus",
+    "oplus",
+    "otimes",
+    "wedge",
+    "vee",
+    "circ",
+    "in",
+    "notin",
+    "subset",
+    "subseteq",
+    "supset",
+    "supseteq",
+    "le",
+    "leq",
+    "ge",
+    "geq",
+    "ll",
+    "gg",
+    "ne",
+    "neq",
+    "approx",
+    "equiv",
+    "sim",
+    "propto",
+    "to",
+    "gets",
+    "mapsto",
+    "rightarrow",
+    "leftarrow",
+    "Rightarrow",
+    "Leftarrow",
+    "implies",
+    "iff",
+    "mid",
+];
+
+fn is_spaced_operator(command: &[char]) -> bool {
+    LATEX_SPACED_OPERATORS
+        .iter()
+        .any(|name| name.chars().eq(command.iter().copied()))
+}
+
+fn starts_spaced_operator(rest: &[char]) -> bool {
+    let Some(('\\', tail)) = rest.split_first() else {
+        return false;
+    };
+    let len = tail.iter().take_while(|c| c.is_ascii_alphabetic()).count();
+    is_spaced_operator(&tail[..len])
+}
+
+/// `\,` `\:` `\;` become a single space and the negative space `\!` is dropped.
+fn normalize_spacing_commands(input: &str) -> String {
+    let mut result = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+
+    while let Some(ch) = chars.next() {
+        if ch != '\\' {
+            result.push(ch);
+            continue;
+        }
+        match chars.next() {
+            Some(',' | ':' | ';') => {
+                if !result.ends_with(' ') {
+                    result.push(' ');
+                }
+                while chars.next_if_eq(&' ').is_some() {}
+            }
+            Some('!') => {}
+            Some(next) => result.extend([ch, next]),
+            None => result.push(ch),
+        }
     }
 
     result

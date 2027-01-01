@@ -39,7 +39,7 @@
 
 The Markdown parser returns a `ParseResult` containing styled `ratatui::Line` values plus the TOC, link spans and URLs, code-block ranges, and rendered/source line maps. `App` stores that result, derives searchable plain-text lines, and tracks scrolling, selection, watch state, and interaction caches.
 
-`render::ui` lays out the content and status bar. Document mode can show the TOC sidebar; diff mode can show a file tree, unified or split content, or a before/after preview. Popup and picker rendering is layered over the active panel. `runtime::run` dispatches keyboard, mouse, and resize events, polls pending work and timers, and redraws when state changes.
+`render::ui` lays out the content and status bar. Document mode can show the TOC sidebar; diff mode can show a file tree, unified or split content, or a before/after preview. Popup and picker rendering is layered over the active panel. `runtime::run` dispatches keyboard, mouse, and resize events, polls pending work and timers, and redraws when state changes. Queued input is applied before drawing and frames are at least 16 ms apart, so input bursts do not trigger one repaint per event.
 
 ## Document and diff pipelines
 

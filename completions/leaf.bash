@@ -5,7 +5,7 @@ _leaf() {
 
     case "$prev" in
         --theme)
-            COMPREPLY=($(compgen -W "arctic forest ocean-dark solarized-dark" -- "$cur"))
+            COMPREPLY=($(compgen -W "ansi arctic forest ocean-dark solarized-dark" -- "$cur"))
             return
             ;;
         --editor|-e)

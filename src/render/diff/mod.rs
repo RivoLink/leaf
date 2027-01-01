@@ -14,7 +14,7 @@ mod layout;
 mod preview;
 mod truncate;
 
-pub(crate) use body::{display_text, resolve_file_syntax, syntect_to_color};
+pub(crate) use body::{display_text, resolve_file_syntax};
 #[cfg(test)]
 pub(crate) use builder_split::build_split_lines;
 pub(crate) use builder_split::{build_split_lines_with, BuiltSplitLines};

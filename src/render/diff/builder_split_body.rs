@@ -1,5 +1,8 @@
 use super::*;
-use crate::{diff::HunkLine, theme::DiffTheme};
+use crate::{
+    diff::HunkLine,
+    theme::{syntect_to_color, DiffTheme},
+};
 use ratatui::{
     style::{Modifier, Style},
     text::{Line, Span},
@@ -55,16 +58,14 @@ pub(super) fn build_split_word_diff_line(
             WordDiffKind::Del,
             '-',
             Style::default().fg(theme.del_fg).bg(theme.del_bg),
-            Style::default()
-                .fg(theme.del_fg)
-                .bg(theme.intra_del)
+            changed_style(Style::default().fg(theme.del_fg), theme.intra_del)
                 .add_modifier(Modifier::CROSSED_OUT),
         ),
         (
             WordDiffKind::Add,
             '+',
             Style::default().fg(theme.add_fg).bg(theme.add_bg),
-            Style::default().fg(theme.add_fg).bg(theme.intra_add),
+            changed_style(Style::default().fg(theme.add_fg), theme.intra_add),
         ),
     ] {
         if side_kind == WordDiffKind::Add {

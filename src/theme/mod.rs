@@ -1,25 +1,28 @@
 mod presets;
 mod resolution;
 mod serde;
+mod syntax;
 
 use ratatui::style::Color;
 use std::{borrow::Cow, sync::RwLock};
 use syntect::{highlighting::Theme, highlighting::ThemeSet};
 
-use presets::{ARCTIC_THEME, FOREST_THEME, OCEAN_DARK_THEME, SOLARIZED_DARK_THEME};
+use presets::{ANSI_THEME, ARCTIC_THEME, FOREST_THEME, OCEAN_DARK_THEME, SOLARIZED_DARK_THEME};
 
 pub(crate) use self::serde::CustomThemeConfig;
 #[cfg(test)]
 pub(crate) use resolution::parse_theme_color;
 pub(crate) use resolution::{resolve_theme_selection, validate_theme_syntax};
+pub(crate) use syntax::{load_syntax_themes, syntect_to_color};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub(crate) enum ThemePreset {
-    Arctic = 0,
-    Forest = 1,
-    OceanDark = 2,
-    SolarizedDark = 3,
+    Ansi = 0,
+    Arctic = 1,
+    Forest = 2,
+    OceanDark = 3,
+    SolarizedDark = 4,
 }
 
 impl Default for ThemePreset {
@@ -154,7 +157,8 @@ pub(crate) struct MarkdownTheme {
 }
 
 pub(crate) const DEFAULT_PRESET: ThemePreset = ThemePreset::OceanDark;
-pub(crate) const THEME_PRESETS: [ThemePreset; 4] = [
+pub(crate) const THEME_PRESETS: [ThemePreset; 5] = [
+    ThemePreset::Ansi,
     ThemePreset::Arctic,
     ThemePreset::Forest,
     ThemePreset::OceanDark,
@@ -214,6 +218,7 @@ static CURRENT_THEME: RwLock<ThemeSelection> = RwLock::new(ThemeSelection::Prese
 
 pub(crate) fn parse_theme_preset(name: &str) -> Option<ThemePreset> {
     match name {
+        "ansi" => Some(ThemePreset::Ansi),
         "arctic" => Some(ThemePreset::Arctic),
         "ocean" | "ocean-dark" | "dark" => Some(ThemePreset::OceanDark),
         "forest" => Some(ThemePreset::Forest),
@@ -224,6 +229,7 @@ pub(crate) fn parse_theme_preset(name: &str) -> Option<ThemePreset> {
 
 pub(crate) fn theme_preset_label(preset: ThemePreset) -> &'static str {
     match preset {
+        ThemePreset::Ansi => "ANSI",
         ThemePreset::Arctic => "Arctic",
         ThemePreset::OceanDark => "Ocean Dark",
         ThemePreset::Forest => "Forest",
@@ -240,6 +246,7 @@ pub(crate) fn theme_preset_index(preset: ThemePreset) -> usize {
 
 pub(crate) fn theme_by_preset(preset: ThemePreset) -> &'static AppTheme {
     match preset {
+        ThemePreset::Ansi => &ANSI_THEME,
         ThemePreset::Arctic => &ARCTIC_THEME,
         ThemePreset::OceanDark => &OCEAN_DARK_THEME,
         ThemePreset::Forest => &FOREST_THEME,

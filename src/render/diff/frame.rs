@@ -242,7 +242,11 @@ pub(super) fn blend_rgb(a: Color, b: Color, ratio: f32) -> Color {
 }
 
 pub(super) fn active_frame_tint(theme: &DiffTheme) -> Color {
-    blend_rgb(theme.frame_fg, theme.filename_fg, 0.25)
+    match (theme.frame_fg, theme.filename_fg) {
+        (Color::Rgb(..), Color::Rgb(..)) => blend_rgb(theme.frame_fg, theme.filename_fg, 0.25),
+        // Named colours can't be blended; use one that still stands out.
+        _ => theme.filename_fg,
+    }
 }
 
 pub(super) fn build_file_bottom_frame(theme: &DiffTheme) -> Line<'static> {

@@ -91,6 +91,7 @@ pub(crate) fn asset_name_for_target(os: &str, arch: &str) -> Option<&'static str
         ("linux", "aarch64") => Some("leaf-linux-arm64"),
         ("android", "aarch64") => Some("leaf-android-arm64"),
         ("windows", "x86_64") => Some("leaf-windows-x86_64.exe"),
+        ("windows", "aarch64") => Some("leaf-windows-arm64.exe"),
         _ => None,
     }
 }

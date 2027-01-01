@@ -27,6 +27,10 @@ fn asset_name_matches_supported_release_targets() {
         asset_name_for_target("windows", "x86_64"),
         Some("leaf-windows-x86_64.exe")
     );
+    assert_eq!(
+        asset_name_for_target("windows", "aarch64"),
+        Some("leaf-windows-arm64.exe")
+    );
     assert_eq!(asset_name_for_target("linux", "arm"), None);
 }
 

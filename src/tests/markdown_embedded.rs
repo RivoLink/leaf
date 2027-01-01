@@ -381,6 +381,22 @@ fn display_latex_in_blockquote_has_quote_prefix() {
 }
 
 #[test]
+fn display_math_is_followed_by_a_single_blank_line() {
+    let (ss, theme) = test_assets();
+    let src = "$$a$$\n\nText\n\n$$b$$\n\n$$c$$\n";
+    let (lines, _, _, _) = parse_markdown(src, &ss, &theme, &test_md_theme(), false, true).into();
+    let plain: Vec<String> = lines.iter().map(line_plain_text).collect();
+
+    for (at, line) in plain.iter().enumerate() {
+        let followed_by_content = plain[at + 1..].iter().any(|next| !next.is_empty());
+        if line.starts_with('└') && followed_by_content {
+            assert_eq!(plain[at + 1], "", "{plain:?}");
+            assert_ne!(plain[at + 2], "", "extra blank line: {plain:?}");
+        }
+    }
+}
+
+#[test]
 fn mermaid_block_renders_in_framed_block() {
     let (ss, theme) = test_assets();
     let (lines, _, _, _) = parse_markdown(

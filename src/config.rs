@@ -384,7 +384,7 @@ pub(crate) fn load_config(overrides: &CliOverrides) -> (LeafConfig, Option<Strin
         .is_ok_and(|v| v.parse::<i32>().is_ok_and(crate::is_valid_tab_title_length));
     if !leaf_tab_title_env_overrides {
         if let Some(n) = config.tab_title_length {
-            if (0..20).contains(&n) {
+            if (1..20).contains(&n) {
                 warnings.push("tab-title-length is invalid, no truncation applied".to_string());
             }
         }

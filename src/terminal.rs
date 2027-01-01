@@ -26,20 +26,25 @@ pub(crate) fn format_tab_title_filename(filename: &str, max_len: usize) -> Strin
     format!("{prefix}...{ext}")
 }
 
-pub(crate) fn set_tab_title(filename: Option<&str>, max_filename_len: Option<usize>) {
-    let mut stdout = io::stdout();
-    match (filename, max_filename_len) {
-        (Some(name), Some(m)) if !name.is_empty() => {
-            let display = format_tab_title_filename(name, m);
-            let _ = write!(stdout, "\x1b]0;leaf: {display}\x07");
-        }
-        (Some(name), None) if !name.is_empty() => {
-            let _ = write!(stdout, "\x1b]0;leaf: {name}\x07");
-        }
-        _ => {
-            let _ = write!(stdout, "\x1b]0;leaf\x07");
-        }
+fn format_tab_title(filename: Option<&str>, tab_title_length: Option<i32>) -> String {
+    if tab_title_length == Some(0) {
+        return "leaf".to_string();
     }
+
+    let Some(name) = filename.filter(|name| !name.is_empty()) else {
+        return "leaf".to_string();
+    };
+    let display = tab_title_length
+        .and_then(crate::tab_title_n_to_max_filename_len)
+        .map(|max_len| format_tab_title_filename(name, max_len))
+        .unwrap_or_else(|| name.to_string());
+    format!("leaf: {display}")
+}
+
+pub(crate) fn set_tab_title(filename: Option<&str>, tab_title_length: Option<i32>) {
+    let title = format_tab_title(filename, tab_title_length);
+    let mut stdout = io::stdout();
+    let _ = write!(stdout, "\x1b]0;{title}\x07");
     let _ = stdout.flush();
 }
 
@@ -292,5 +297,26 @@ mod tests {
         let out = format_tab_title_filename(name, MAX);
         assert!(out.ends_with("...md"));
         assert!(out.chars().count() <= MAX);
+    }
+
+    #[test]
+    fn format_tab_title_zero_hides_filename() {
+        assert_eq!(format_tab_title(Some("readme.md"), Some(0)), "leaf");
+    }
+
+    #[test]
+    fn format_tab_title_keeps_existing_full_title_behavior() {
+        assert_eq!(
+            format_tab_title(Some("readme.md"), Some(-1)),
+            "leaf: readme.md"
+        );
+        assert_eq!(format_tab_title(None, None), "leaf");
+    }
+
+    #[test]
+    fn format_tab_title_respects_total_length_limit() {
+        let title = format_tab_title(Some("verylongfilename.markdown"), Some(20));
+        assert_eq!(title, "leaf: ver...markdown");
+        assert_eq!(title.chars().count(), 20);
     }
 }

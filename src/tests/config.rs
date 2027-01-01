@@ -261,6 +261,10 @@ fn parse_tab_title_length_valid_int() {
     let toml = r#"tab-title-length = 30"#;
     let config: LeafConfig = toml::from_str(toml).unwrap();
     assert_eq!(config.tab_title_length, Some(30));
+
+    let toml = r#"tab-title-length = 0"#;
+    let config: LeafConfig = toml::from_str(toml).unwrap();
+    assert_eq!(config.tab_title_length, Some(0));
 }
 
 #[test]
@@ -287,11 +291,56 @@ tab-title-length = true
 
 #[test]
 fn config_path_returns_some() {
+    let _guard = super::lock_theme_test_state();
     let path = config_path();
     assert!(path.is_some());
     let path = path.unwrap();
     assert!(path.ends_with("config.toml"));
     assert!(path.to_string_lossy().contains("leaf"));
+}
+
+#[test]
+fn tab_title_length_zero_is_not_warned_as_invalid() {
+    let _guard = super::write_theme_test_state();
+    let zero_config_home = super::unique_temp_dir("leaf-config-tab-title-zero");
+    let invalid_config_home = super::unique_temp_dir("leaf-config-tab-title-invalid");
+    let zero_config_dir = zero_config_home.join("leaf");
+    let invalid_config_dir = invalid_config_home.join("leaf");
+    std::fs::create_dir_all(&zero_config_dir).unwrap();
+    std::fs::create_dir_all(&invalid_config_dir).unwrap();
+    std::fs::write(zero_config_dir.join("config.toml"), "tab-title-length = 0").unwrap();
+    std::fs::write(
+        invalid_config_dir.join("config.toml"),
+        "tab-title-length = 19",
+    )
+    .unwrap();
+
+    let original_config_home = std::env::var_os("XDG_CONFIG_HOME");
+    let original_tab_title_length = std::env::var_os("LEAF_TAB_TITLE_LENGTH");
+    std::env::remove_var("LEAF_TAB_TITLE_LENGTH");
+
+    std::env::set_var("XDG_CONFIG_HOME", &zero_config_home);
+    let (_, zero_warning) = crate::config::load_config(&crate::config::CliOverrides::default());
+    std::env::set_var("XDG_CONFIG_HOME", &invalid_config_home);
+    let (_, invalid_warning) = crate::config::load_config(&crate::config::CliOverrides::default());
+
+    if let Some(value) = original_config_home {
+        std::env::set_var("XDG_CONFIG_HOME", value);
+    } else {
+        std::env::remove_var("XDG_CONFIG_HOME");
+    }
+    if let Some(value) = original_tab_title_length {
+        std::env::set_var("LEAF_TAB_TITLE_LENGTH", value);
+    } else {
+        std::env::remove_var("LEAF_TAB_TITLE_LENGTH");
+    }
+
+    std::fs::remove_dir_all(zero_config_home).unwrap();
+    std::fs::remove_dir_all(invalid_config_home).unwrap();
+    assert_eq!(zero_warning, None);
+    assert!(invalid_warning
+        .as_deref()
+        .is_some_and(|warning| warning.contains("tab-title-length is invalid")));
 }
 
 #[test]
@@ -306,6 +355,13 @@ fn resolve_tab_title_length_n_config_minus_one() {
     let _guard = super::write_theme_test_state();
     std::env::remove_var("LEAF_TAB_TITLE_LENGTH");
     assert_eq!(test_resolve_tab_title_length_n(Some(-1)), Some(-1));
+}
+
+#[test]
+fn resolve_tab_title_length_n_config_zero() {
+    let _guard = super::write_theme_test_state();
+    std::env::remove_var("LEAF_TAB_TITLE_LENGTH");
+    assert_eq!(test_resolve_tab_title_length_n(Some(0)), Some(0));
 }
 
 #[test]
@@ -329,6 +385,15 @@ fn resolve_tab_title_length_n_env_override_wins() {
     let result = test_resolve_tab_title_length_n(Some(50));
     std::env::remove_var("LEAF_TAB_TITLE_LENGTH");
     assert_eq!(result, Some(25));
+}
+
+#[test]
+fn resolve_tab_title_length_n_env_zero_is_valid_override() {
+    let _guard = super::write_theme_test_state();
+    std::env::set_var("LEAF_TAB_TITLE_LENGTH", "0");
+    let result = test_resolve_tab_title_length_n(Some(30));
+    std::env::remove_var("LEAF_TAB_TITLE_LENGTH");
+    assert_eq!(result, Some(0));
 }
 
 #[test]

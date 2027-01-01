@@ -253,7 +253,6 @@ pub(crate) struct App {
     scroll_with_enter: bool,
     page_scroll_size: crate::config::PageScrollSize,
     max_width: Option<usize>,
-    tab_title_max_filename_len: Option<usize>,
     tab_title_length: Option<i32>,
     file_picker_width: crate::picker_width::PickerWidthSpec,
     pub(super) picker_width_floor_active: bool,
@@ -456,7 +455,6 @@ impl App {
             scroll_with_enter: false,
             page_scroll_size: crate::config::PageScrollSize::default(),
             max_width: None,
-            tab_title_max_filename_len: None,
             tab_title_length: None,
             file_picker_width: crate::picker_width::DEFAULT_PICKER_WIDTH,
             picker_width_floor_active: false,
@@ -546,14 +544,6 @@ impl App {
 
     pub(crate) fn set_max_width(&mut self, max_width: Option<usize>) {
         self.max_width = max_width;
-    }
-
-    pub(crate) fn set_tab_title_max_filename_len(&mut self, value: Option<usize>) {
-        self.tab_title_max_filename_len = value;
-    }
-
-    pub(crate) fn tab_title_max_filename_len(&self) -> Option<usize> {
-        self.tab_title_max_filename_len
     }
 
     pub(crate) fn set_tab_title_length(&mut self, value: Option<i32>) {

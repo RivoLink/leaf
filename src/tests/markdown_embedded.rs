@@ -166,6 +166,42 @@ y & z
 }
 
 #[test]
+fn display_math_stacks_fractions_and_operator_limits() {
+    let (ss, theme) = test_assets();
+    let src = "$$\\sum_{n=1}^{N} \\frac{1}{n+1}$$\n";
+    let (lines, _, _, _) = parse_markdown(src, &ss, &theme, &test_md_theme(), false, true).into();
+    let rendered = rendered_non_empty_lines(&lines);
+    let row = |needle: &str| rendered.iter().position(|line| line.contains(needle));
+
+    let (bar, sum) = (row("─────"), row("∑"));
+    assert!(sum.is_some(), "missing sum: {rendered:?}");
+    assert!(row("N") < sum && sum < row("n=1"), "limits: {rendered:?}");
+    assert!(
+        rendered[sum.unwrap_or(0)].contains("∑ ───"),
+        "bar should sit on the operator's row: {bar:?} {rendered:?}"
+    );
+    assert!(
+        row(" 1 ") < sum && sum < row("n+1"),
+        "fraction: {rendered:?}"
+    );
+}
+
+#[test]
+fn display_math_too_wide_to_stack_stays_on_one_line() {
+    let (ss, theme) = test_assets();
+    let src = "$$\\frac{a}{b} + cccccccccccccccccccccccccccccc$$\n";
+    let (lines, _, _, _) =
+        parse_markdown_with_width(src, &ss, &theme, 30, &test_md_theme(), false, false, true)
+            .into();
+    let rendered = rendered_non_empty_lines(&lines).join("\n");
+
+    assert!(
+        rendered.contains("a/b"),
+        "expected flat fraction: {rendered}"
+    );
+}
+
+#[test]
 fn bmatrix_wraps_cells_without_exceeding_viewport_width() {
     let (ss, theme) = test_assets();
     let src = r"```latex

@@ -3,8 +3,47 @@ use unicode_width::UnicodeWidthStr;
 
 use super::width::{display_width, iter_cluster_widths};
 
-const BMATRIX_BEGIN: &str = r"\begin{bmatrix}";
-const BMATRIX_END: &str = r"\end{bmatrix}";
+// Left and right delimiter columns, each as [single, top, middle, extension, bottom].
+type Delimiter = [&'static str; 5];
+
+struct MatrixKind {
+    begin: &'static str,
+    end: &'static str,
+    left: Delimiter,
+    right: Delimiter,
+}
+
+macro_rules! matrix_kind {
+    ($name:literal, $left:expr, $right:expr) => {
+        MatrixKind {
+            begin: concat!("\\begin{", $name, "}"),
+            end: concat!("\\end{", $name, "}"),
+            left: $left,
+            right: $right,
+        }
+    };
+}
+
+const MATRIX_KINDS: &[MatrixKind] = &[
+    matrix_kind!(
+        "bmatrix",
+        ["[", "⎡", "⎢", "⎢", "⎣"],
+        ["]", "⎤", "⎥", "⎥", "⎦"]
+    ),
+    matrix_kind!(
+        "pmatrix",
+        ["(", "⎛", "⎜", "⎜", "⎝"],
+        [")", "⎞", "⎟", "⎟", "⎠"]
+    ),
+    matrix_kind!(
+        "Bmatrix",
+        ["{", "⎧", "⎨", "⎪", "⎩"],
+        ["}", "⎫", "⎬", "⎪", "⎭"]
+    ),
+    matrix_kind!("vmatrix", ["│"; 5], ["│"; 5]),
+    matrix_kind!("Vmatrix", ["‖"; 5], ["‖"; 5]),
+    matrix_kind!("matrix", [" "; 5], [" "; 5]),
+];
 const LATEX_OPERATOR_COMMANDS: &[&str] = &[
     "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "arccot", "arcsec",
     "arccsc", "sinh", "cosh", "tanh", "coth", "sech", "csch", "log", "ln", "exp", "lim", "min",
@@ -19,7 +58,7 @@ pub(crate) fn to_unicode(text: &str) -> String {
 }
 
 pub(super) fn render_bmatrix(text: &str, max_width: usize) -> Option<String> {
-    let (prefix, body, suffix) = extract_bmatrix(text)?;
+    let (kind, prefix, body, suffix) = extract_matrix(text)?;
     let rows = parse_bmatrix_rows(body)?;
 
     let prefix = to_unicode(prefix.trim()).trim().to_string();
@@ -43,7 +82,7 @@ pub(super) fn render_bmatrix(text: &str, max_width: usize) -> Option<String> {
     let cell_width = matrix_width.checked_sub(2 * display_width("⎡") + column_count + 1)?;
     let layout = wrap_bmatrix_rows(&rows, cell_width)?;
 
-    render_wrapped_bmatrix(&prefix, &suffix, max_width, layout)
+    render_wrapped_bmatrix(kind, &prefix, &suffix, max_width, layout)
 }
 
 fn parse_bmatrix_rows(body: &str) -> Option<Vec<Vec<String>>> {
@@ -105,6 +144,7 @@ fn wrap_bmatrix_rows(rows: &[Vec<String>], cell_width: usize) -> Option<BmatrixL
 }
 
 fn render_wrapped_bmatrix(
+    kind: &MatrixKind,
     prefix: &str,
     suffix: &str,
     max_width: usize,
@@ -141,7 +181,8 @@ fn render_wrapped_bmatrix(
                 rendered.push_str(&indent);
             }
 
-            let (left_bracket, right_bracket) = bmatrix_brackets(line_index, total_lines);
+            let left_bracket = delimiter_at(&kind.left, line_index, total_lines);
+            let right_bracket = delimiter_at(&kind.right, line_index, total_lines);
             rendered.push_str(left_bracket);
             rendered.push(' ');
             for (column, (cell, width)) in row.iter().zip(&layout.column_widths).enumerate() {
@@ -179,23 +220,25 @@ enum MatrixSeparator {
     Cell,
 }
 
-fn extract_bmatrix(text: &str) -> Option<(&str, &str, &str)> {
-    let start = text.find(BMATRIX_BEGIN)?;
-    let body_start = start + BMATRIX_BEGIN.len();
-    let remaining = &text[body_start..];
-    let end = find_bmatrix_end(remaining)?;
-    let suffix_start = end + BMATRIX_END.len();
+fn extract_matrix(text: &str) -> Option<(&'static MatrixKind, &str, &str, &str)> {
+    let (start, kind) = MATRIX_KINDS
+        .iter()
+        .filter_map(|kind| text.find(kind.begin).map(|start| (start, kind)))
+        .min_by_key(|(start, _)| *start)?;
+    let remaining = &text[start + kind.begin.len()..];
+    let end = find_matrix_end(remaining, kind.end)?;
     let body = &remaining[..end];
-    let suffix = &remaining[suffix_start..];
-    if body.contains(BMATRIX_BEGIN) || suffix.contains(BMATRIX_BEGIN) {
+    let suffix = &remaining[end + kind.end.len()..];
+    let has_matrix = |part: &str| MATRIX_KINDS.iter().any(|k| part.contains(k.begin));
+    if has_matrix(body) || has_matrix(suffix) {
         return None;
     }
-    Some((&text[..start], body, suffix))
+    Some((kind, &text[..start], body, suffix))
 }
 
-fn find_bmatrix_end(text: &str) -> Option<usize> {
+fn find_matrix_end(text: &str, end: &str) -> Option<usize> {
     let bytes = text.as_bytes();
-    let end = BMATRIX_END.as_bytes();
+    let end = end.as_bytes();
     let mut depth = 0usize;
     let mut i = 0;
 
@@ -343,15 +386,18 @@ fn wrap_matrix_cell(text: &str, width: usize) -> Option<Vec<String>> {
     Some(lines)
 }
 
-fn bmatrix_brackets(line: usize, total_lines: usize) -> (&'static str, &'static str) {
+fn delimiter_at(delimiter: &Delimiter, line: usize, total_lines: usize) -> &'static str {
+    let [single, top, middle, extension, bottom] = *delimiter;
     if total_lines == 1 {
-        ("[", "]")
+        single
     } else if line == 0 {
-        ("⎡", "⎤")
+        top
     } else if line + 1 == total_lines {
-        ("⎣", "⎦")
+        bottom
+    } else if line == total_lines / 2 {
+        middle
     } else {
-        ("⎢", "⎥")
+        extension
     }
 }
 

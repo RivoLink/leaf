@@ -455,6 +455,12 @@ fn replace_operator_commands(input: &str) -> String {
             }
         }
 
+        if let Some((name, end)) = operator_name_at(input, i) {
+            result.push_str(name);
+            i = end;
+            continue;
+        }
+
         if input[i..].starts_with(r"\\") {
             result.push_str(r"\\");
             i += 2;
@@ -473,6 +479,13 @@ fn replace_operator_commands(input: &str) -> String {
     }
 
     result
+}
+
+// Has to run before unicodeit, which would turn the leading `\o` into `ø`.
+fn operator_name_at(input: &str, start: usize) -> Option<(&str, usize)> {
+    let rest = input[start..].strip_prefix(r"\operatorname")?;
+    let rest = rest.strip_prefix('*').unwrap_or(rest).strip_prefix('{')?;
+    read_brace_group(input, input.len() - rest.len())
 }
 
 fn operator_command_at(input: &str, start: usize) -> Option<(&str, usize)> {

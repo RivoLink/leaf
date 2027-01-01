@@ -64,6 +64,21 @@ fn display_latex_renders_in_framed_block() {
 }
 
 #[test]
+fn latex_operatorname_renders_its_argument() {
+    let (ss, theme) = test_assets();
+    let src = "$\\operatorname{softmax}(z) + \\operatorname*{argmax}_x$\n";
+    let (lines, _, _, _) = parse_markdown(src, &ss, &theme, &test_md_theme(), false, true).into();
+    let rendered = rendered_non_empty_lines(&lines);
+
+    assert!(
+        rendered
+            .iter()
+            .any(|line| line.contains("softmax(z) + argmaxₓ")),
+        "operatorname should show only the name: {rendered:?}"
+    );
+}
+
+#[test]
 fn fenced_bmatrix_renders_aligned_rows_and_preserves_block_metadata() {
     let (ss, theme) = test_assets();
     let src = r"```latex

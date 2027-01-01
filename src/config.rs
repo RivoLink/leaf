@@ -540,19 +540,18 @@ pub(crate) fn open_config_in_editor(path: &Path) -> anyhow::Result<()> {
 }
 
 fn launch_editor(editor: &str, path: &Path) {
-    let expanded = crate::editor::expand_editor_placeholders(editor, 1, path);
-    if try_launch_editor(&expanded, path) {
+    use crate::editor::EditorCommand;
+    if try_launch_editor(&EditorCommand::from_template(editor, 1, path), path) {
         return;
     }
-    if let Some(fallback) = crate::editor::resolve_fallback_editor(&expanded) {
-        try_launch_editor(fallback, path);
+    if let Some(fallback) = crate::editor::resolve_fallback_editor(editor) {
+        try_launch_editor(&EditorCommand::parse(fallback), path);
     }
 }
 
-fn try_launch_editor(editor: &str, path: &Path) -> bool {
-    let (bin, args) = crate::editor::split_editor_cmd(editor);
-    std::process::Command::new(bin)
-        .args(args)
+fn try_launch_editor(editor: &crate::editor::EditorCommand, path: &Path) -> bool {
+    std::process::Command::new(&editor.bin)
+        .args(&editor.args)
         .arg(path)
         .status()
         .map(|s| s.success())

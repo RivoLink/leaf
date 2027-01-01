@@ -20,6 +20,40 @@ pub(crate) fn expand_editor_placeholders(editor_cmd: &str, line: usize, path: &P
         .replace(EDITOR_PATH_PLACEHOLDER, &path.display().to_string())
 }
 
+// The editor template is split into argv first and the placeholders are filled per
+// argument, so a path with spaces or a leading `-` stays one argument.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct EditorCommand {
+    pub(crate) bin: String,
+    pub(crate) args: Vec<String>,
+}
+
+impl EditorCommand {
+    pub(crate) fn parse(editor_cmd: &str) -> Self {
+        let (bin, args) = split_editor_cmd(editor_cmd);
+        Self {
+            bin: bin.to_string(),
+            args,
+        }
+    }
+
+    pub(crate) fn from_template(template: &str, line: usize, path: &Path) -> Self {
+        let mut cmd = Self::parse(template);
+        for arg in &mut cmd.args {
+            *arg = expand_editor_placeholders(arg, line, path);
+        }
+        cmd
+    }
+
+    pub(crate) fn binary_name(&self) -> &str {
+        binary_name_of(&self.bin)
+    }
+
+    pub(crate) fn kind(&self) -> EditorKind {
+        classify_binary(self.binary_name())
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum EditorKind {
     Terminal,
@@ -28,6 +62,10 @@ pub(crate) enum EditorKind {
 
 pub(crate) fn binary_name(editor_cmd: &str) -> &str {
     let (bin, _) = split_editor_cmd(editor_cmd);
+    binary_name_of(bin)
+}
+
+fn binary_name_of(bin: &str) -> &str {
     let after_sep = bin
         .rsplit_once(['/', '\\'])
         .map(|(_, name)| name)
@@ -35,8 +73,13 @@ pub(crate) fn binary_name(editor_cmd: &str) -> &str {
     after_sep.strip_suffix(".exe").unwrap_or(after_sep)
 }
 
+#[cfg(test)]
 pub(crate) fn classify(editor_cmd: &str) -> EditorKind {
-    match binary_name(editor_cmd) {
+    classify_binary(binary_name(editor_cmd))
+}
+
+fn classify_binary(name: &str) -> EditorKind {
+    match name {
         "code" | "codium" | "subl" | "gedit" | "kate" | "mousepad" | "notepad" | "notepad++"
         | "zed" | "xjed" | "termux-open" => EditorKind::Gui,
         _ => EditorKind::Terminal,
@@ -373,6 +416,11 @@ pub(crate) fn format_editor_tab_title(file: &Path, tab_title_length: Option<i32>
     format!("{EDITOR_TAB_PREFIX}{display}")
 }
 
+fn shell_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+#[cfg(test)]
 pub(crate) fn try_new_tab_command(
     editor: &str,
     file: &Path,
@@ -380,7 +428,24 @@ pub(crate) fn try_new_tab_command(
     wsl: bool,
     tab_title_length: Option<i32>,
 ) -> Option<LaunchStrategy> {
-    let (bin, args) = split_editor_cmd(editor);
+    try_new_tab_command_for(
+        &EditorCommand::parse(editor),
+        file,
+        emulator,
+        wsl,
+        tab_title_length,
+    )
+}
+
+pub(crate) fn try_new_tab_command_for(
+    editor: &EditorCommand,
+    file: &Path,
+    emulator: &TerminalEmulator,
+    wsl: bool,
+    tab_title_length: Option<i32>,
+) -> Option<LaunchStrategy> {
+    let bin = editor.bin.as_str();
+    let args = &editor.args;
     let file_str = file.display().to_string();
     let title = format_editor_tab_title(file, tab_title_length);
 
@@ -392,7 +457,7 @@ pub(crate) fn try_new_tab_command(
                 .arg("--type=tab")
                 .arg(format!("--tab-title={title}"))
                 .arg(bin);
-            for a in &args {
+            for a in args {
                 cmd.arg(a);
             }
             cmd.arg(&file_str);
@@ -404,7 +469,7 @@ pub(crate) fn try_new_tab_command(
                 .arg(format!("--title={title}"))
                 .arg("--")
                 .arg(bin);
-            for a in &args {
+            for a in args {
                 cmd.arg(a);
             }
             cmd.arg(&file_str);
@@ -416,19 +481,21 @@ pub(crate) fn try_new_tab_command(
             } else {
                 "iTerm"
             };
-            let escaped_editor = escape_applescript_string(editor);
-            let escaped_file = escape_applescript_string(&file_str);
+            let shell_cmd: Vec<String> = std::iter::once(bin)
+                .chain(args.iter().map(String::as_str))
+                .chain(std::iter::once(file_str.as_str()))
+                .map(shell_quote)
+                .collect();
+            let escaped_cmd = escape_applescript_string(&shell_cmd.join(" "));
             let script = if tp == "Apple_Terminal" {
                 let shell_title = title.replace('\'', "'\\''");
                 let escaped_title = escape_applescript_string(&shell_title);
                 let title_seq = format!(r#"printf '\\033]0;{escaped_title}\\007'; "#);
-                format!(
-                    "tell application \"{app_name}\" to do script \"{title_seq}{escaped_editor} {escaped_file}\""
-                )
+                format!("tell application \"{app_name}\" to do script \"{title_seq}{escaped_cmd}\"")
             } else {
                 format!(
                     "tell application \"{app_name}\" to tell current window to \
-                     create tab with default profile command \"{escaped_editor} {escaped_file}\""
+                     create tab with default profile command \"{escaped_cmd}\""
                 )
             };
             let mut cmd = Command::new("osascript");
@@ -444,7 +511,7 @@ pub(crate) fn try_new_tab_command(
             }
             let mut cmd = Command::new("wt");
             cmd.arg("new-tab").arg("--title").arg(&title).arg(bin);
-            for a in &args {
+            for a in args {
                 cmd.arg(a);
             }
             cmd.arg(&file_str);
@@ -472,24 +539,23 @@ pub(crate) fn result_from_new_tab(
 }
 
 pub(crate) fn open_in_editor(
-    editor: &str,
+    editor: &EditorCommand,
     file: &Path,
-    kind: EditorKind,
     emulator: &TerminalEmulator,
     tab_title_length: Option<i32>,
 ) -> Result<EditorResult, String> {
-    let (bin, args) = split_editor_cmd(editor);
-    match kind {
+    let (bin, args) = (editor.bin.as_str(), &editor.args);
+    match editor.kind() {
         EditorKind::Gui => {
             let exec = which(bin).unwrap_or_else(|| PathBuf::from(bin));
             let mut cmd = Command::new(&exec);
-            cmd.args(&args).arg(file);
+            cmd.args(args).arg(file);
             silence(&mut cmd);
             cmd.spawn().map_err(|e| format!("{bin}: {e}"))?;
             Ok(EditorResult::Opened)
         }
         EditorKind::Terminal => Ok(result_from_new_tab(
-            try_new_tab_command(editor, file, emulator, is_wsl(), tab_title_length),
+            try_new_tab_command_for(editor, file, emulator, is_wsl(), tab_title_length),
             KITTY_LAUNCH_TIMEOUT,
         )),
     }

@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 <!-- next-version -->
 
+## [[1.29.5](https://github.com/RivoLink/leaf/releases/tag/1.29.5)] - 2027-01-01
+
+### Docs
+
+- improve security guide ([#452](https://github.com/RivoLink/leaf/pull/452))
+- improve preview image ([#451](https://github.com/RivoLink/leaf/pull/451))
+- link leaf to its repo ([#448](https://github.com/RivoLink/leaf/pull/448))
+- update features demo ([#447](https://github.com/RivoLink/leaf/pull/447))
+
+### Fixed
+
+- highlight code block footer ([#449](https://github.com/RivoLink/leaf/pull/449))
+- keep short table columns ([#436](https://github.com/RivoLink/leaf/pull/436))
+- serialize env var tests ([#432](https://github.com/RivoLink/leaf/pull/432))
+
+### Changed
+
+- tab title length zero ([#450](https://github.com/RivoLink/leaf/pull/450))
+- start with mouse off ([#430](https://github.com/RivoLink/leaf/pull/430))
+- html pre and links ([#431](https://github.com/RivoLink/leaf/pull/431))
+- latex math operators ([#428](https://github.com/RivoLink/leaf/pull/428))
+- bmatrix latex support ([#427](https://github.com/RivoLink/leaf/pull/427))
+- muted text with <small> ([#423](https://github.com/RivoLink/leaf/pull/423))
+- strikethrough text color ([#422](https://github.com/RivoLink/leaf/pull/422))
+- italic underline colors ([#424](https://github.com/RivoLink/leaf/pull/424))
+
 ## [[1.29.4](https://github.com/RivoLink/leaf/releases/tag/1.29.4)] - 2026-12-17
 
 ### Docs

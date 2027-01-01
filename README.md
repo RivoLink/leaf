@@ -7,6 +7,13 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/RivoLink/leaf/releases/latest"><img src="https://img.shields.io/github/v/release/RivoLink/leaf?color=5fc894" alt="Latest release"/></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/RivoLink/leaf?color=69b2da" alt="License"/></a>
+  <img src="https://img.shields.io/github/downloads/RivoLink/leaf/total?color=69b2da" alt="Download"/>
+  <a href="https://leaf.rivolink.mg"><img src="https://img.shields.io/badge/docs%20%26%20tutos-website-5fc894" alt="Website"/></a>
+</p>
+
+<p align="center">
   <img src="images/preview.png" alt="leaf" width="710px" /><br>
   <sub>See more screenshots in the <a href="demo/README.md">features</a> demo</sub>
 </p>

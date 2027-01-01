@@ -139,10 +139,11 @@ watch = false
 # keep-soft-breaks = true
 
 # Maximum tab title length (in characters)
-# Controls the tab title of the terminal: "leaf: <filename>".
+# Controls the terminal and editor tab titles.
 # When the filename is long, it is truncated: "leaf: prefix...ext".
+# Special value 0 shows only "leaf" or "leaf editor", without the filename.
 # Priority: LEAF_TAB_TITLE_LENGTH > this setting > default (-1)
-# Minimum accepted: 20. Any other value falls back to no truncation.
+# Minimum accepted: 20. Invalid values fall back to no truncation.
 # Default: -1 (no truncation)
 # tab-title-length = -1
 

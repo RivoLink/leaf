@@ -123,10 +123,7 @@ pub(crate) fn run(
 
         let current_title_filename = app.title_filename();
         if current_title_filename != last_title_filename.as_deref() {
-            crate::terminal::set_tab_title(
-                current_title_filename,
-                app.tab_title_max_filename_len(),
-            );
+            crate::terminal::set_tab_title(current_title_filename, app.tab_title_length());
             last_title_filename = current_title_filename.map(str::to_string);
         }
 

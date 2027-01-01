@@ -226,7 +226,7 @@ const LEAF_TAB_PREFIX_LEN: usize = 6;
 const MIN_TAB_TITLE_LENGTH: i32 = 20;
 
 pub(crate) fn is_valid_tab_title_length(n: i32) -> bool {
-    n == -1 || n >= MIN_TAB_TITLE_LENGTH
+    n == -1 || n == 0 || n >= MIN_TAB_TITLE_LENGTH
 }
 
 pub(crate) fn resolve_tab_title_length_n(config_value: Option<i32>) -> Option<i32> {
@@ -413,7 +413,6 @@ fn main() -> Result<()> {
     let code_line_numbers = resolve_code_line_numbers(user_config.code_line_numbers);
     let keep_soft_breaks_pref = resolve_keep_soft_breaks(user_config.keep_soft_breaks);
     let tab_title_length = resolve_tab_title_length_n(user_config.tab_title_length);
-    let tab_title_max_filename_len = tab_title_length.and_then(tab_title_n_to_max_filename_len);
     let file_picker_width = resolve_file_picker_width(user_config.file_picker_width);
     let toc_filelist_width = resolve_toc_filelist_width(user_config.toc_filelist_width);
     let toc_on_startup = resolve_toc_on_startup(user_config.toc_on_startup);
@@ -720,7 +719,6 @@ fn main() -> Result<()> {
     app.set_last_content_hash(last_content_hash);
     app.set_watch_from_config(watch_from_config);
     app.set_max_width(max_width);
-    app.set_tab_title_max_filename_len(tab_title_max_filename_len);
     app.set_tab_title_length(tab_title_length);
     app.set_file_picker_width(file_picker_width);
     app.set_toc_width(toc_filelist_width);
@@ -776,7 +774,7 @@ fn main() -> Result<()> {
     );
 
     let mut stdout = io::stdout();
-    terminal::set_tab_title(app.title_filename(), app.tab_title_max_filename_len());
+    terminal::set_tab_title(app.title_filename(), app.tab_title_length());
     runtime::debug_log(debug_input, "terminal enter start");
     let mut session = TerminalSession::enter(&mut stdout, app.is_mouse_capture_enabled())?;
     runtime::debug_log(debug_input, "terminal enter done");

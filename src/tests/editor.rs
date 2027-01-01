@@ -561,6 +561,14 @@ fn format_editor_tab_title_short_name_no_truncation() {
 }
 
 #[test]
+fn format_editor_tab_title_zero_hides_filename() {
+    assert_eq!(
+        format_editor_tab_title(Path::new("/tmp/readme.md"), Some(0)),
+        "leaf editor"
+    );
+}
+
+#[test]
 fn format_editor_tab_title_none_disables_truncation() {
     assert_eq!(
         format_editor_tab_title(Path::new("/tmp/verylongfilenamewithoutextension"), None,),

@@ -356,6 +356,10 @@ fn run_and_check_with_timeout(mut cmd: Command, timeout: Duration) -> bool {
 }
 
 pub(crate) fn format_editor_tab_title(file: &Path, tab_title_length: Option<i32>) -> String {
+    if tab_title_length == Some(0) {
+        return "leaf editor".to_string();
+    }
+
     let name = file
         .file_name()
         .map(|s| s.to_string_lossy().into_owned())

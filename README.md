@@ -484,6 +484,10 @@ Direct download for the latest supported **X64** Microsoft Visual C++ Redistribu
 
 For `leaf-windows-x86_64.exe`, the relevant package is the latest supported **X64** Visual C++ v14 Redistributable.
 
+For `leaf-windows-arm64.exe`, use the **ARM64** package instead:
+
+- https://aka.ms/vc14/vc_redist.arm64.exe
+
 ### Windows: update or file replacement error
 
 If `leaf --update` fails on Windows with an error about replacing, renaming, or writing `leaf.exe`, the running executable was likely locked by the OS.

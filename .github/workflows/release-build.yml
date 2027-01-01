@@ -12,6 +12,7 @@ jobs:
   build:
     name: Release build
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.target == 'aarch64-pc-windows-msvc' }}
     strategy:
       fail-fast: false
       matrix:
@@ -40,6 +41,10 @@ jobs:
             artifact_name: leaf-windows-x86_64.exe
             binary_path: target/release/leaf.exe
             target: ""
+          - os: windows-2022
+            artifact_name: leaf-windows-arm64.exe
+            binary_path: target/aarch64-pc-windows-msvc/release/leaf.exe
+            target: aarch64-pc-windows-msvc
 
     steps:
       - name: Checkout
@@ -90,6 +95,7 @@ jobs:
 
       - name: Build targeted release
         if: matrix.target != '' && matrix.target != 'aarch64-linux-android'
+        timeout-minutes: ${{ matrix.target == 'aarch64-pc-windows-msvc' && 30 || 360 }}
         run: cargo build --release --target ${{ matrix.target }}
 
       - name: Stage artifact
@@ -108,6 +114,8 @@ jobs:
     name: Release publish
     runs-on: ubuntu-latest
     needs: build
+    # Only the Windows ARM64 binary may be missing
+    if: ${{ !cancelled() && needs.build.result != 'failure' }}
 
     steps:
       - name: Download artifacts
@@ -115,6 +123,13 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+
+      - name: Check required binaries
+        shell: bash
+        run: |
+          for name in macos-x86_64 macos-arm64 linux-x86_64 linux-arm64 android-arm64 windows-x86_64.exe; do
+            test -f "dist/leaf-$name"
+          done
 
       - name: Generate checksums
         shell: bash

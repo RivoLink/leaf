@@ -6,6 +6,7 @@ $ErrorActionPreference = "Stop"
 
 $Repo = "RivoLink/leaf"
 $AssetName = "leaf-windows-x86_64.exe"
+$Arm64AssetName = "leaf-windows-arm64.exe"
 
 function Write-Info {
     param([string]$Message)
@@ -18,14 +19,14 @@ function Ensure-InstallDir {
     New-Item -ItemType Directory -Force -Path $Dir | Out-Null
 }
 
-function Get-LatestTag {
+function Get-LatestRelease {
     param([string]$Repo)
 
     $release = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest"
     if (-not $release.tag_name) {
         throw "Unable to resolve latest release tag for $Repo"
     }
-    return $release.tag_name
+    return $release
 }
 
 function Get-DownloadUrl {
@@ -111,7 +112,12 @@ if ($currentVersion) {
     Write-Info "Installing leaf..."
 }
 
-$tagName = Get-LatestTag -Repo $Repo
+$release = Get-LatestRelease -Repo $Repo
+$tagName = $release.tag_name
+$isArm64 = "ARM64" -in $env:PROCESSOR_ARCHITECTURE, $env:PROCESSOR_ARCHITEW6432
+if ($isArm64 -and $release.assets.name -contains $Arm64AssetName) {
+    $AssetName = $Arm64AssetName
+}
 $downloadUrl = Get-DownloadUrl -Repo $Repo -Tag $tagName -Asset $AssetName
 
 $tempFile = Download-Binary -Url $downloadUrl

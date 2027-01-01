@@ -626,7 +626,7 @@ fn wrap_if_multi(out: &mut String, s: &str) {
 }
 
 #[derive(Clone, Copy)]
-enum ScriptKind {
+pub(super) enum ScriptKind {
     Superscript,
     Subscript,
 }
@@ -649,16 +649,21 @@ impl ScriptKind {
 
 fn convert_script(input: &str, brace_start: usize, kind: ScriptKind) -> Option<(String, usize)> {
     let (group, end) = read_brace_group(input, brace_start)?;
-    let group = postprocess(group);
-    let mut mapped = String::with_capacity(group.len());
-    for g in group.chars() {
+    Some((script_text(&postprocess(group), kind), end))
+}
+
+/// Maps `text` to Unicode super/subscript characters, or falls back to
+/// `^(text)` / `_(text)` when one of its characters has no such form.
+pub(super) fn script_text(text: &str, kind: ScriptKind) -> String {
+    let mut mapped = String::with_capacity(text.len());
+    for g in text.chars() {
         let m = kind.convert(g);
         if m == g && !g.is_ascii_digit() {
-            return Some((format!("{}({group})", kind.marker()), end));
+            return format!("{}({text})", kind.marker());
         }
         mapped.push(m);
     }
-    Some((mapped, end))
+    mapped
 }
 
 fn read_brace_group(input: &str, start: usize) -> Option<(&str, usize)> {

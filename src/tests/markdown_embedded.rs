@@ -136,6 +136,21 @@ $$
 }
 
 #[test]
+fn latex_indexed_roots_do_not_leak_braces() {
+    let (ss, theme) = test_assets();
+    let src = "$\\sqrt[3]{x} \\sqrt[4]{x+1} \\sqrt[n]{y} \\sqrt[q]{z}$\n";
+    let (lines, _, _, _) = parse_markdown(src, &ss, &theme, &test_md_theme(), false, true).into();
+    let rendered = rendered_non_empty_lines(&lines).join("\n");
+
+    for expected in ["∛(x)", "∜(x+1)", "ⁿ√(y)", "√[q](z)"] {
+        assert!(
+            rendered.contains(expected),
+            "missing {expected}: {rendered}"
+        );
+    }
+}
+
+#[test]
 fn bmatrix_parser_keeps_escaped_separators_inside_nested_cells() {
     let (ss, theme) = test_assets();
     let src = r"```latex

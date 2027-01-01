@@ -537,16 +537,10 @@ fn postprocess(input: &str) -> String {
             }
         }
 
-        if input[i..].starts_with("√{") {
-            let brace_start = i + '√'.len_utf8() + 1;
-            if let Some((group, end)) = read_brace_group(input, brace_start) {
-                result.push('√');
-                result.push('(');
-                result.push_str(&postprocess(group));
-                result.push(')');
-                i = end;
-                continue;
-            }
+        if let Some((output, end)) = parse_root(input, i) {
+            result.push_str(&output);
+            i = end;
+            continue;
         }
 
         if input[i..].starts_with("^{") {
@@ -613,6 +607,39 @@ fn parse_frac(input: &str, start: usize) -> Option<(String, usize)> {
 fn parse_binom(input: &str, start: usize) -> Option<(String, usize)> {
     let (n, k, end) = parse_two_groups(input, start, 7)?;
     Some((format!("C({n},{k})"), end))
+}
+
+/// Handles `√{x}`, `∛{x}`, `∜{x}` and the `√[n]{x}` left over for other indices.
+fn parse_root(input: &str, start: usize) -> Option<(String, usize)> {
+    let symbol = input[start..].chars().next()?;
+    if !matches!(symbol, '√' | '∛' | '∜') {
+        return None;
+    }
+    let mut at = start + symbol.len_utf8();
+    let mut index = None;
+    if symbol == '√' && input[at..].starts_with('[') {
+        let close = at + input[at..].find(']')?;
+        index = Some(postprocess(&input[at + 1..close]));
+        at = close + 1;
+    }
+    if !input[at..].starts_with('{') {
+        return None;
+    }
+    let (radicand, end) = read_brace_group(input, at + 1)?;
+    let radicand = postprocess(radicand);
+
+    let root = match index {
+        None => format!("{symbol}({radicand})"),
+        Some(index) => {
+            let raised: String = index.chars().map(to_superscript).collect();
+            if index.chars().zip(raised.chars()).all(|(a, b)| a != b) {
+                format!("{raised}√({radicand})")
+            } else {
+                format!("√[{index}]({radicand})")
+            }
+        }
+    };
+    Some((root, end))
 }
 
 fn wrap_if_multi(out: &mut String, s: &str) {

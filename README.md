@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Terminal Markdown previewer — GUI-like experience.
+  Terminal Markdown previewer with GUI-like experience.
 </p>
 
 <p align="center">
